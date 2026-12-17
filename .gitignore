@@ -32,3 +32,9 @@ Runner/GeneratedPluginRegistrant.*
 !default.mode2v3
 !default.pbxuser
 !default.perspectivev3
+mobile/.dart_tool/
+mobile/build/
+backend/node_modules/
+backend/.env
+ml-service/.venv/
+ml-service/__pycache__/
