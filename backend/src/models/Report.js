@@ -23,7 +23,7 @@ const reportSchema = new mongoose.Schema(
       fuel: String, transmission: String, engineCc: Number, price: Number,
     },
     verdict: { type: String, enum: ['GOOD_DEAL', 'FAIR', 'OVERPRICED', 'SUSPICIOUS'] },
-    priceRange: { low: Number, high: Number },
+    priceRange: { low: Number, mid: Number, high: Number },
     confidence: { type: String, enum: ['LOW', 'MEDIUM', 'HIGH'] },
     anomaly: { isAnomaly: Boolean, score: Number, priceRatio: Number },
     modelInfo: { trainedOn: String, agent: Boolean, llm: String },

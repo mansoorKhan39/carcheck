@@ -241,8 +241,8 @@ class PriceRangeBar extends StatelessWidget {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text('Fair low\n${lakh(low)}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
-            Text('Fair high\n${lakh(high)}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700), textAlign: TextAlign.end),
+            Text('Low end\n${lakh(low)}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+            Text('High end\n${lakh(high)}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700), textAlign: TextAlign.end),
           ],
         ),
       ],

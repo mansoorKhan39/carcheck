@@ -126,6 +126,7 @@ class Report {
     this.createdAt,
     this.verdict,
     this.priceLow,
+    this.priceMid,
     this.priceHigh,
     this.confidence,
     this.summary,
@@ -149,6 +150,7 @@ class Report {
   final String? createdAt;
   final String? verdict;
   final int? priceLow;
+  final int? priceMid;
   final int? priceHigh;
   final String? confidence;
   final String? summary;
@@ -180,6 +182,7 @@ class Report {
       fields: CarFields.fromJson(asMap(j['fields'])),
       verdict: nz(j['verdict']),
       priceLow: asInt(range['low']),
+      priceMid: asInt(range['mid']),
       priceHigh: asInt(range['high']),
       confidence: nz(j['confidence']),
       summary: nz(j['summary']),

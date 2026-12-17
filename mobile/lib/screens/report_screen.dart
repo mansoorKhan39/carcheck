@@ -313,10 +313,74 @@ class _SummaryTabState extends State<SummaryTab> {
     );
   }
 
+  Widget _gapNote(BuildContext context, int asking, int mid) {
+    final p = Pal.of(context);
+    final pct = ((asking - mid) / mid * 100).round();
+    final String text;
+    final Color color;
+    final IconData icon;
+    if (pct.abs() <= 3) {
+      text = 'The asking price is about the same as the most likely price.';
+      color = p.green;
+      icon = Icons.check_circle_rounded;
+    } else if (pct > 0) {
+      text = 'The asking price is $pct% above the most likely price.';
+      color = pct > 15 ? p.chili : p.orange;
+      icon = Icons.trending_up_rounded;
+    } else {
+      text = pct < -15
+          ? 'The asking price is ${-pct}% below the most likely price. Be careful: very cheap can mean a hidden problem.'
+          : 'The asking price is ${-pct}% below the most likely price.';
+      color = pct < -15 ? p.orange : p.green;
+      icon = Icons.trending_down_rounded;
+    }
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(color: tint(color, p.surface, 28), borderRadius: BorderRadius.circular(14)),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, color: color, size: 20),
+          const SizedBox(width: 8),
+          Expanded(child: Text(text, style: const TextStyle(fontWeight: FontWeight.w700, height: 1.3))),
+        ],
+      ),
+    );
+  }
+
+  Widget _nextSteps(BuildContext context) {
+    final p = Pal.of(context);
+    final tabs = DefaultTabController.maybeOf(context);
+    void go(int i) => tabs?.animateTo(i);
+    return ChunkyCard(
+      color: tint(p.accent, p.surface, 22),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Before you pay', style: displayStyle(18, p.text, spacing: 0)),
+          const SizedBox(height: 4),
+          Text('A report is only a start. Check the car in person.', style: TextStyle(color: p.muted, fontWeight: FontWeight.w600)),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            children: [
+              ChunkyButton(label: 'Inspection checklist', icon: Icons.checklist_rounded, compact: true, onPressed: () => go(2)),
+              ChunkyButton(label: 'Add photos or video', icon: Icons.add_a_photo_rounded, compact: true, color: p.surface, textColor: p.text, onPressed: () => go(3)),
+              ChunkyButton(label: 'Message the seller', icon: Icons.send_rounded, compact: true, color: p.surface, textColor: p.text, onPressed: () => go(4)),
+              ChunkyButton(label: 'Ask a question', icon: Icons.chat_bubble_rounded, compact: true, color: p.surface, textColor: p.text, onPressed: () => go(5)),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
   List<Widget> _leftColumn(BuildContext context, VerdictStyle style) {
     final r = widget.report;
     final p = Pal.of(context);
     final low = r.priceLow;
+    final mid = r.priceMid;
     final high = r.priceHigh;
     final dark = Theme.of(context).brightness == Brightness.dark;
     final stampColor = dark ? style.color : Color.lerp(style.color, p.text, 0.3)!;
@@ -347,15 +411,33 @@ class _SummaryTabState extends State<SummaryTab> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const _Label('Asking price'),
-            const SizedBox(height: 4),
-            Text(lakh(r.fields.price), style: displayStyle(34, p.text, spacing: 0)),
-            Text(pkr(r.fields.price), style: TextStyle(color: p.muted, fontWeight: FontWeight.w600)),
+            if (mid != null) ...[
+              const _Label('Most likely price for this car'),
+              const SizedBox(height: 4),
+              Text(lakh(mid), style: displayStyle(42, p.text, spacing: 0)),
+              Text(pkr(mid), style: TextStyle(color: p.muted, fontWeight: FontWeight.w600)),
+              const SizedBox(height: 12),
+              _gapNote(context, r.fields.price, mid),
+              const SizedBox(height: 18),
+              const _Label('Asking price'),
+              const SizedBox(height: 2),
+              Text('${lakh(r.fields.price)}  -  ${pkr(r.fields.price)}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+            ] else ...[
+              const _Label('Asking price'),
+              const SizedBox(height: 4),
+              Text(lakh(r.fields.price), style: displayStyle(34, p.text, spacing: 0)),
+              Text(pkr(r.fields.price), style: TextStyle(color: p.muted, fontWeight: FontWeight.w600)),
+            ],
             if (low != null && high != null) ...[
               const SizedBox(height: 18),
               PriceRangeBar(low: low, high: high, price: r.fields.price),
               const SizedBox(height: 8),
-              Text('Fair range: ${pkr(low)} to ${pkr(high)}', style: const TextStyle(fontWeight: FontWeight.w700)),
+              Text('Typical range: ${pkr(low)} to ${pkr(high)}', style: const TextStyle(fontWeight: FontWeight.w700)),
+              const SizedBox(height: 4),
+              Text(
+                'About 8 in 10 similar cars are priced inside this range. Trim, condition and accident history can move a price by 10 to 20%.',
+                style: TextStyle(color: p.muted, fontSize: 13, height: 1.35),
+              ),
             ],
           ],
         ),
@@ -389,6 +471,8 @@ class _SummaryTabState extends State<SummaryTab> {
     final r = widget.report;
     final p = Pal.of(context);
     return [
+      _nextSteps(context),
+      const SizedBox(height: 24),
       if (r.summary != null) ...[
         ChunkyCard(
           color: p.butter,
