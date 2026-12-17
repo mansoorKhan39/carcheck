@@ -1,0 +1,36 @@
+[
+  { "group": "Documents", "items": [
+    "Registration book and owner's CNIC match",
+    "Excise token tax is paid and there are no pending challans",
+    "Chassis and engine numbers match the papers",
+    "Ownership transfer chain is clear"
+  ]},
+  { "group": "Body", "items": [
+    "Paint colour or shine differs between panels (repaint sign)",
+    "Gaps between doors, bonnet and boot are uneven",
+    "Rust under doors, boot floor and wheel arches",
+    "Overspray on rubber or window edges",
+    "Bolts on fenders and bonnet look touched or scratched"
+  ]},
+  { "group": "Engine and mechanical", "items": [
+    "Cold start: check smoke colour and strange noises",
+    "Oil leaks under the car",
+    "Gear shifting is smooth (manual and automatic)",
+    "Brakes, steering pull and suspension knocking",
+    "Test drive for at least 15 to 20 minutes"
+  ]},
+  { "group": "Interior and electrical", "items": [
+    "Seat, steering and pedal wear matches the claimed mileage",
+    "AC cooling, power windows, lights and dashboard warning lamps work",
+    "No water smell or damp carpet (flood sign)"
+  ]},
+  { "group": "Tyres", "items": [
+    "Tyres wear evenly",
+    "Tyre manufacture date (DOT code) is not too old",
+    "Spare tyre is present"
+  ]},
+  { "group": "Before you pay", "items": [
+    "A mechanic or inspection centre has checked the car",
+    "No advance paid before seeing the car and the papers"
+  ]}
+]

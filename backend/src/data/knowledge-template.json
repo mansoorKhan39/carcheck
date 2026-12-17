@@ -1,0 +1,11 @@
+{
+  "_readme": "Model-specific checklist notes. Fill ONLY with facts you verified (mechanic, owner manual, trusted source). Entries whose text starts with '<' are skipped by the seed script. Run: node scripts/seed-knowledge.js src/data/knowledge-template.json",
+  "entries": [
+    {
+      "make": "toyota",
+      "model": "corolla",
+      "commonFaults": ["<write a verified common fault of this model here>"],
+      "checklistItems": ["<write a verified model-specific check here>"]
+    }
+  ]
+}

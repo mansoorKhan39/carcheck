@@ -1,0 +1,10 @@
+services:
+  - type: web
+    name: carcheck-ml
+    runtime: docker
+    rootDir: ml-service
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: ML_API_KEY
+        generateValue: true

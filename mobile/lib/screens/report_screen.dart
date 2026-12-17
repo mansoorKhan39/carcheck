@@ -1,0 +1,915 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
+
+import '../api/api_client.dart';
+import '../models/report.dart';
+import '../state/auth_state.dart';
+import '../state/reports_state.dart';
+import '../theme/app_theme.dart';
+import '../util/errors.dart';
+import '../util/format.dart';
+import '../widgets/chunky.dart';
+import '../widgets/common.dart';
+import 'chat_tab.dart';
+import 'photos_tab.dart';
+
+/// Open with `report` (just created, full data) or with `reportId` (from the list: we fetch the full report).
+class ReportScreen extends StatefulWidget {
+  const ReportScreen({super.key, this.report, this.reportId});
+
+  final Report? report;
+  final String? reportId;
+
+  @override
+  State<ReportScreen> createState() => _ReportScreenState();
+}
+
+class _ReportScreenState extends State<ReportScreen> {
+  Report? _report;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _report = widget.report;
+    if (_report == null) _load();
+  }
+
+  Future<void> _load() async {
+    final reports = context.read<ReportsState>();
+    setState(() => _error = null);
+    try {
+      final r = await reports.fetch(widget.reportId ?? '');
+      if (!mounted) return;
+      setState(() => _report = r);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _error = friendlyError(e));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final r = _report;
+    Widget body;
+    if (r != null) {
+      body = r.status == 'FAILED'
+          ? const Center(
+              child: EmptyState(
+                icon: Icons.error_outline,
+                text: 'This report failed. Please try again.',
+              ),
+            )
+          : _Tabs(report: r);
+    } else if (_error != null) {
+      body = Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(_error!),
+            const SizedBox(height: 12),
+            ChunkyButton(label: 'Try again', compact: true, onPressed: _load),
+          ],
+        ),
+      );
+    } else {
+      body = const Center(child: CircularProgressIndicator());
+    }
+    return Scaffold(
+      body: Column(
+        children: [
+          TopBar(title: r?.title ?? 'Report', onBack: () => Navigator.of(context).maybePop()),
+          Expanded(child: body),
+        ],
+      ),
+    );
+  }
+}
+
+class _Tabs extends StatelessWidget {
+  const _Tabs({required this.report});
+
+  final Report report;
+
+  static const List<String> _labels = ['Summary', 'Red flags', 'Checklist', 'Photos', 'Seller', 'Chat', 'How we decided'];
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Pal.of(context);
+    final pad = hPad(context);
+    return DefaultTabController(
+      length: _labels.length,
+      child: Column(
+        children: [
+          ResponsiveBody(
+            maxWidth: 1000,
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(pad, 4, pad, 8),
+              child: TabBar(
+                isScrollable: true,
+                tabAlignment: TabAlignment.start,
+                dividerColor: Colors.transparent,
+                indicatorSize: TabBarIndicatorSize.tab,
+                indicator: BoxDecoration(
+                  color: p.accent,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                labelColor: p.onAccent,
+                unselectedLabelColor: p.text,
+                labelStyle: const TextStyle(fontWeight: FontWeight.w800),
+                unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w600),
+                splashBorderRadius: BorderRadius.circular(12),
+                padding: EdgeInsets.zero,
+                labelPadding: const EdgeInsets.symmetric(horizontal: 4),
+                tabs: [
+                  for (final l in _labels)
+                    Tab(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 14), child: Text(l))),
+                ],
+              ),
+            ),
+          ),
+          Expanded(
+            child: TabBarView(
+              children: [
+                SummaryTab(report: report),
+                FlagsTab(report: report),
+                ChecklistTab(report: report),
+                PhotosTab(report: report),
+                SellerTab(report: report),
+                ChatTab(report: report),
+                TraceTab(report: report),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Scrolling page with a centred, not-too-wide column. Every tab uses it.
+class _Page extends StatelessWidget {
+  const _Page({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final pad = hPad(context);
+    return SingleChildScrollView(
+      padding: EdgeInsets.fromLTRB(pad, 8, pad, 40),
+      child: ResponsiveBody(maxWidth: 1000, child: child),
+    );
+  }
+}
+
+class _Label extends StatelessWidget {
+  const _Label(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Pal.of(context);
+    return Text(
+      text.toUpperCase(),
+      style: TextStyle(fontSize: 12, letterSpacing: 2, fontWeight: FontWeight.w800, color: p.muted),
+    );
+  }
+}
+
+class _FlagCard extends StatelessWidget {
+  const _FlagCard({required this.flag, this.showEvidence = false});
+
+  final Flag flag;
+  final bool showEvidence;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Pal.of(context);
+    final sev = severityColor(flag.severity);
+    return ChunkyCard(
+      padding: EdgeInsets.zero,
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Container(width: 12, color: sev),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(flag.title, style: displayStyle(16, p.text, spacing: 0)),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      children: [
+                        LabelChip('${flag.severity} severity', color: sev),
+                        if (showEvidence) LabelChip('Confidence: ${flag.confidence}'),
+                      ],
+                    ),
+                    if (showEvidence) ...[
+                      const SizedBox(height: 10),
+                      Text(flag.evidence, style: const TextStyle(height: 1.4, fontWeight: FontWeight.w500)),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ------------------------------------------------------------------ Summary
+
+class SummaryTab extends StatefulWidget {
+  const SummaryTab({super.key, required this.report});
+
+  final Report report;
+
+  @override
+  State<SummaryTab> createState() => _SummaryTabState();
+}
+
+class _SummaryTabState extends State<SummaryTab> {
+  bool _feedbackSent = false;
+
+  Future<void> _feedback(bool correct) async {
+    String? note;
+    if (!correct) {
+      final c = TextEditingController();
+      final ok = await showChunkyDialog<bool>(
+        context,
+        builder: (ctx) {
+          final p = Pal.of(ctx);
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('What was wrong?', style: displayStyle(22, p.text)),
+              const SizedBox(height: 12),
+              TextField(
+                controller: c,
+                maxLength: 500,
+                maxLines: 3,
+                decoration: fieldDecoration(ctx, label: 'Optional note'),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  ChunkyButton(
+                    label: 'Cancel',
+                    compact: true,
+                    color: p.surface,
+                    textColor: p.text,
+                    onPressed: () => Navigator.pop(ctx, false),
+                  ),
+                  const SizedBox(width: 12),
+                  ChunkyButton(label: 'Send', compact: true, onPressed: () => Navigator.pop(ctx, true)),
+                ],
+              ),
+            ],
+          );
+        },
+      );
+      final text = c.text.trim();
+      c.dispose();
+      if (ok != true) return;
+      note = text.isEmpty ? null : text;
+    }
+    if (!mounted) return;
+    final api = context.read<ApiClient>();
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final body = <String, dynamic>{'correct': correct};
+      if (note != null) body['note'] = note;
+      await api.post('/reports/${widget.report.id}/feedback', body: body);
+      if (!mounted) return;
+      setState(() => _feedbackSent = true);
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(friendlyError(e))));
+    }
+  }
+
+  Widget _stat(BuildContext context, String label, int value) {
+    final p = Pal.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _Label(label),
+        const SizedBox(height: 4),
+        Text(lakh(value), style: displayStyle(26, p.text, spacing: 0)),
+        Text(pkr(value), style: TextStyle(color: p.muted, fontWeight: FontWeight.w600)),
+      ],
+    );
+  }
+
+  List<Widget> _leftColumn(BuildContext context, VerdictStyle style) {
+    final r = widget.report;
+    final p = Pal.of(context);
+    final low = r.priceLow;
+    final high = r.priceHigh;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final stampColor = dark ? style.color : Color.lerp(style.color, p.text, 0.3)!;
+    return [
+      Plate(year: r.fields.year, name: '${r.fields.make} ${r.fields.model}', city: r.fields.city),
+      const SizedBox(height: 24),
+      ChunkyCard(
+        color: tint(style.color, p.surface, 50),
+        child: Wrap(
+          spacing: 20,
+          runSpacing: 14,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(6),
+              child: Stamp(text: style.label, color: stampColor, size: 26),
+            ),
+            if (style.meaning.isNotEmpty)
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 340),
+                child: Text(style.meaning, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, height: 1.35)),
+              ),
+          ],
+        ),
+      ),
+      const SizedBox(height: 24),
+      ChunkyCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const _Label('Asking price'),
+            const SizedBox(height: 4),
+            Text(lakh(r.fields.price), style: displayStyle(34, p.text, spacing: 0)),
+            Text(pkr(r.fields.price), style: TextStyle(color: p.muted, fontWeight: FontWeight.w600)),
+            if (low != null && high != null) ...[
+              const SizedBox(height: 18),
+              PriceRangeBar(low: low, high: high, price: r.fields.price),
+              const SizedBox(height: 8),
+              Text('Fair range: ${pkr(low)} to ${pkr(high)}', style: const TextStyle(fontWeight: FontWeight.w700)),
+            ],
+          ],
+        ),
+      ),
+      const SizedBox(height: 16),
+      Wrap(
+        spacing: 10,
+        runSpacing: 8,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          if (r.confidence != null) LabelChip('Confidence: ${r.confidence}'),
+          if (r.trainedOn != null)
+            Text('Price data trained on ${r.trainedOn}', style: TextStyle(color: p.muted, fontWeight: FontWeight.w600)),
+        ],
+      ),
+      if (r.confidence == 'LOW') ...[
+        const SizedBox(height: 14),
+        ChunkyCard(
+          color: p.peach,
+          hardShadow: false,
+          child: const Text(
+            'We are unsure about this price: there are few similar listings. Treat the range as a rough guide.',
+            style: TextStyle(fontWeight: FontWeight.w700),
+          ),
+        ),
+      ],
+    ];
+  }
+
+  List<Widget> _rightColumn(BuildContext context) {
+    final r = widget.report;
+    final p = Pal.of(context);
+    return [
+      if (r.summary != null) ...[
+        ChunkyCard(
+          color: p.butter,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const _Label('The short version'),
+              const SizedBox(height: 8),
+              Text(r.summary!, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, height: 1.4)),
+            ],
+          ),
+        ),
+        const SizedBox(height: 24),
+      ],
+      ChunkyCard(
+        color: p.mint,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Negotiation', style: displayStyle(18, p.text, spacing: 0)),
+            const SizedBox(height: 12),
+            if (r.negTarget != null || r.negWalkAway != null)
+              Wrap(
+                spacing: 32,
+                runSpacing: 14,
+                children: [
+                  if (r.negTarget != null) _stat(context, 'Target price', r.negTarget!),
+                  if (r.negWalkAway != null) _stat(context, 'Do not pay more than', r.negWalkAway!),
+                ],
+              ),
+            if (r.negNote != null) ...[
+              const SizedBox(height: 10),
+              Text(r.negNote!, style: const TextStyle(fontWeight: FontWeight.w700)),
+            ],
+            if (r.negTarget == null && r.negNote == null) const Text('No target price for this report.'),
+          ],
+        ),
+      ),
+      if (r.flags.isNotEmpty) ...[
+        const SectionTitle('Top red flags'),
+        for (final f in r.flags.take(3)) ...[_FlagCard(flag: f), const SizedBox(height: 14)],
+        Text('Open the "Red flags" tab to see the proof.', style: TextStyle(color: p.muted, fontWeight: FontWeight.w600)),
+      ],
+      if (r.comparables.isNotEmpty) ...[
+        const SizedBox(height: 24),
+        ChunkyCard(
+          color: p.sky,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Similar listings we found', style: displayStyle(18, p.text, spacing: 0)),
+              const SizedBox(height: 8),
+              for (final c in r.comparables)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          '${c.year} - ${groupDigits(c.mileage)} km - ${titleCase(c.city)}',
+                          style: const TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(lakh(c.price), style: const TextStyle(fontWeight: FontWeight.w800)),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ],
+      const SizedBox(height: 24),
+      ChunkyCard(
+        color: p.lilac,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Was this report correct?', style: displayStyle(18, p.text, spacing: 0)),
+            const SizedBox(height: 12),
+            if (_feedbackSent)
+              const Text('Thank you for your feedback.', style: TextStyle(fontWeight: FontWeight.w700))
+            else
+              Row(
+                children: [
+                  ChunkyButton(label: 'Yes', icon: Icons.thumb_up_rounded, compact: true, onPressed: () => _feedback(true)),
+                  const SizedBox(width: 12),
+                  ChunkyButton(
+                    label: 'No',
+                    icon: Icons.thumb_down_rounded,
+                    compact: true,
+                    color: p.surface,
+                    textColor: p.text,
+                    onPressed: () => _feedback(false),
+                  ),
+                ],
+              ),
+          ],
+        ),
+      ),
+    ];
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final style = verdictStyle(widget.report.verdict);
+    return _Page(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const DisclaimerBanner(),
+          const SizedBox(height: 22),
+          LayoutBuilder(
+            builder: (context, box) {
+              final left = _leftColumn(context, style);
+              final right = _rightColumn(context);
+              if (box.maxWidth >= 860) {
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: left)),
+                    const SizedBox(width: 30),
+                    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: right)),
+                  ],
+                );
+              }
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [...left, const SizedBox(height: 24), ...right],
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------- Red flags
+
+class FlagsTab extends StatelessWidget {
+  const FlagsTab({super.key, required this.report});
+
+  final Report report;
+
+  @override
+  Widget build(BuildContext context) {
+    if (report.flags.isEmpty) {
+      return const _Page(
+        child: EmptyState(
+          icon: Icons.check_circle_outline,
+          text: 'No red-flag rule was triggered. This does not mean the car is fine: hidden defects cannot be detected from a listing.',
+        ),
+      );
+    }
+    return _Page(
+      child: Column(
+        children: [
+          for (final f in report.flags) ...[_FlagCard(flag: f, showEvidence: true), const SizedBox(height: 16)],
+        ],
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------- Checklist
+
+class ChecklistTab extends StatefulWidget {
+  const ChecklistTab({super.key, required this.report});
+
+  final Report report;
+
+  @override
+  State<ChecklistTab> createState() => _ChecklistTabState();
+}
+
+class _ChecklistTabState extends State<ChecklistTab> {
+  Future<void> _toggle(int index, bool value) async {
+    final item = widget.report.checklist[index];
+    final api = context.read<ApiClient>();
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => item.done = value);
+    try {
+      await api.patch('/reports/${widget.report.id}/checklist', body: {'index': index, 'done': value});
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => item.done = !value);
+      messenger.showSnackBar(SnackBar(content: Text(friendlyError(e))));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Pal.of(context);
+    final items = widget.report.checklist;
+    if (items.isEmpty) {
+      return const _Page(child: EmptyState(icon: Icons.checklist, text: 'No checklist for this report.'));
+    }
+    final groups = <String, List<int>>{};
+    for (var i = 0; i < items.length; i++) {
+      groups.putIfAbsent(items[i].group, () => <int>[]).add(i);
+    }
+    final done = items.where((i) => i.done).length;
+    return _Page(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('$done of ${items.length} checked', style: displayStyle(22, p.text)),
+          const SizedBox(height: 12),
+          Container(
+            height: 20,
+            decoration: BoxDecoration(
+              color: p.soft,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: p.border, width: 1),
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: FractionallySizedBox(widthFactor: done / items.length, child: Container(color: p.green)),
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Text('Tick items during your visit. Your ticks are saved.', style: TextStyle(color: p.muted, fontWeight: FontWeight.w600)),
+          for (final entry in groups.entries) ...[
+            SectionTitle(entry.key),
+            for (final i in entry.value)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Semantics(
+                  container: true,
+                  checked: items[i].done,
+                  label: items[i].item,
+                  child: ChunkyCard(
+                    hardShadow: false,
+                    radius: 14,
+                    color: items[i].done ? tint(p.green, p.surface, 40) : p.surface,
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                    onTap: () => _toggle(i, !items[i].done),
+                    child: Row(
+                      children: [
+                        AnimatedContainer(
+                          duration: const Duration(milliseconds: 120),
+                          width: 28,
+                          height: 28,
+                          decoration: BoxDecoration(
+                            color: items[i].done ? p.green : p.surface,
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: p.border, width: 1),
+                          ),
+                          child: items[i].done ? const Icon(Icons.check_rounded, size: 20, color: Colors.white) : null,
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            items[i].item,
+                            style: TextStyle(
+                              fontWeight: FontWeight.w600,
+                              decoration: items[i].done ? TextDecoration.lineThrough : null,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+// ------------------------------------------------------------------- Seller
+
+class SellerTab extends StatefulWidget {
+  const SellerTab({super.key, required this.report});
+
+  final Report report;
+
+  @override
+  State<SellerTab> createState() => _SellerTabState();
+}
+
+class _SellerTabState extends State<SellerTab> {
+  late String _lang;
+
+  @override
+  void initState() {
+    super.initState();
+    _lang = context.read<AuthState>().messageLanguage;
+  }
+
+  void _copy(String text) {
+    Clipboard.setData(ClipboardData(text: text));
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Copied')));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Pal.of(context);
+    final r = widget.report;
+    final draft = _lang == 'en' ? r.draftEn : r.draftRomanUrdu;
+    final questions = r.sellerQuestions;
+    return _Page(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Message for the seller', style: displayStyle(22, p.text)),
+          const SizedBox(height: 12),
+          ChunkyToggle<String>(
+            values: const ['en', 'roman_urdu'],
+            labels: const ['English', 'Roman Urdu'],
+            selected: _lang,
+            onChanged: (v) => setState(() => _lang = v),
+          ),
+          const SizedBox(height: 16),
+          ChunkyCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SelectableText(
+                  draft ?? 'No message was prepared for this report.',
+                  style: const TextStyle(fontSize: 16, height: 1.45),
+                ),
+                if (draft != null) ...[
+                  const SizedBox(height: 14),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: ChunkyButton(
+                      label: 'Copy',
+                      icon: Icons.content_copy_rounded,
+                      compact: true,
+                      onPressed: () => _copy(draft),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            'Read and edit the message before you send it. Never pay an advance before you see the car and the papers.',
+            style: TextStyle(color: p.muted, fontWeight: FontWeight.w600),
+          ),
+          if (questions.isNotEmpty) ...[
+            const SectionTitle('Questions to ask the seller'),
+            for (var i = 0; i < questions.length; i++)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      width: 30,
+                      height: 30,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: p.accent,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: p.border, width: 1),
+                      ),
+                      child: Text('${i + 1}', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: p.onAccent)),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Text(questions[i], style: const TextStyle(fontWeight: FontWeight.w600, height: 1.35)),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            const SizedBox(height: 6),
+            ChunkyButton(
+              label: 'Copy all questions',
+              icon: Icons.content_copy_rounded,
+              compact: true,
+              color: p.surface,
+              textColor: p.text,
+              onPressed: () => _copy([for (var i = 0; i < questions.length; i++) '${i + 1}. ${questions[i]}'].join('\n')),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+// -------------------------------------------------------------------- Trace
+
+const Map<String, String> _stepNames = {
+  'predict_fair_price': 'Predicted the fair price',
+  'detect_anomalies': 'Checked for red flags',
+  'find_comparables': 'Looked for similar listings',
+  'compute_negotiation_target': 'Worked out a negotiation target',
+  'generate_inspection_checklist': 'Built the inspection checklist',
+  'draft_seller_message': 'Prepared seller questions and message',
+  'write_summary': 'Wrote the summary',
+  'save_report': 'Saved the report',
+};
+
+class TraceTab extends StatefulWidget {
+  const TraceTab({super.key, required this.report});
+
+  final Report report;
+
+  @override
+  State<TraceTab> createState() => _TraceTabState();
+}
+
+class _TraceTabState extends State<TraceTab> {
+  List<Map<String, dynamic>>? _steps;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final api = context.read<ApiClient>();
+    setState(() => _error = null);
+    try {
+      final r = await api.get('/reports/${widget.report.id}/trace');
+      if (!mounted) return;
+      setState(() => _steps = asList(r['steps'], (m) => m));
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _error = friendlyError(e));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Pal.of(context);
+    final steps = _steps;
+    return _Page(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ChunkyCard(
+            color: p.sky,
+            hardShadow: false,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('These are the steps the app ran for this report.', style: TextStyle(fontWeight: FontWeight.w800)),
+                const SizedBox(height: 6),
+                const Text('The price, the red flags and the verdict come from a trained model and fixed rules, not from AI.'),
+                const SizedBox(height: 6),
+                Text(
+                  widget.report.agentUsed
+                      ? 'AI was used to choose the steps and to write the summary and messages.'
+                      : 'AI was not used for this report. Messages and the summary come from templates.',
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 20),
+          if (_error != null)
+            Column(
+              children: [
+                Text(_error!),
+                const SizedBox(height: 10),
+                ChunkyButton(label: 'Try again', compact: true, onPressed: _load),
+              ],
+            )
+          else if (steps == null)
+            const Center(child: Padding(padding: EdgeInsets.all(20), child: CircularProgressIndicator()))
+          else if (steps.isEmpty)
+            const Text('No steps were recorded.')
+          else
+            for (var i = 0; i < steps.length; i++)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: ChunkyCard(
+                  hardShadow: false,
+                  radius: 14,
+                  padding: const EdgeInsets.all(12),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        width: 30,
+                        height: 30,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: p.accent,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: p.border, width: 1),
+                        ),
+                        child: Text('${i + 1}', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: p.onAccent)),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              _stepNames[asStr(steps[i]['tool'])] ?? asStr(steps[i]['tool']),
+                              style: const TextStyle(fontWeight: FontWeight.w800),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(asStr(steps[i]['summary']), style: TextStyle(color: p.muted, fontWeight: FontWeight.w600)),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text('${asStr(steps[i]['durationMs'])} ms', style: TextStyle(fontSize: 12, color: p.muted, fontWeight: FontWeight.w600)),
+                    ],
+                  ),
+                ),
+              ),
+        ],
+      ),
+    );
+  }
+}

@@ -1,0 +1,19 @@
+Make,Model,Version,Price,Make_Year,CC,Assembly,Mileage,Registered City,Transmission
+Mitsubishi,Minica,Black Minica,1065000.0,2019,660,Imported,68000,Lahore,Automatic
+Toyota,Aqua,G,2375000.0,2014,1500,Imported,99900,Islamabad,Automatic
+Honda,City,1.3 i-VTEC,2600000.0,2017,1300,Local,55000,Islamabad,Manual
+Toyota,Corolla,GLi Automatic 1.3 VVTi,2500000.0,2017,1300,Local,80000,Lahore,Automatic
+Toyota,Passo,X L Package,1760000.0000000002,2014,1000,Imported,82000,Islamabad,Automatic
+Toyota,Belta,G 1.3,1400000.0,2006,1300,Imported,150,Lahore,Automatic
+MG,HS,1.5 Turbo,5485000.0,2021,1500,Local,5,Un-Registered,Automatic
+KIA,Sportage,FWD,5250000.0,2021,2000,Local,5,Un-Registered,Automatic
+Toyota,Fortuner,2.7 VVTi,9200000.0,2021,2700,Local,10,Un-Registered,Automatic
+Toyota,Fortuner,2.7 VVTi,9200000.0,2021,2700,Local,10,Un-Registered,Automatic
+Toyota,Land,Cruiser ZX,36600000.0,2016,4608,Imported,20744,Un-Registered,Automatic
+Suzuki,Wagon,R VXL,1625000.0,2018,1000,Local,35000,Lahore,Manual
+Mercedes,Benz,C Class C180 Exclusive,11299999.999999998,2018,1600,Local,24000,Islamabad,Automatic
+Suzuki,Mehran,VXR,350000.0,1998,800,Local,70000,Lahore,Manual
+Suzuki,Alto,VX,409999.99999999994,1998,100,Imported,31000,Lahore,Manual
+Suzuki,Mehran,VX,275000.0,1990,800,Local,20,Vehari,Manual
+Honda,Civic,Oriel 1.8 i-VTEC CVT,3760000.0,2018,1800,Local,38000,Karachi,Automatic
+Suzuki,Cultus,VXL,1700000.0,2017,1000,Local,45000,Karachi,Manual
