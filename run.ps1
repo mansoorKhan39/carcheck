@@ -6,15 +6,15 @@ Start-Process powershell -ArgumentList '-NoExit', '-Command', "`$host.UI.RawUI.W
 
 Write-Host 'Waiting for the servers...'
 $ok = $false
-for ($i = 0; $i -lt 30; $i++) {
+for ($i = 0; $i -lt 45; $i++) {
   Start-Sleep -Seconds 2
   try {
-    $a = Invoke-WebRequest -UseBasicParsing -Uri 'http://localhost:8000/health' -TimeoutSec 2
-    $b = Invoke-WebRequest -UseBasicParsing -Uri 'http://localhost:4000/api/v1/health' -TimeoutSec 2
+    $a = Invoke-WebRequest -UseBasicParsing -Uri 'http://localhost:8000/health' -TimeoutSec 15
+    $b = Invoke-WebRequest -UseBasicParsing -Uri 'http://localhost:4000/api/v1/health' -TimeoutSec 20
     if ($a.StatusCode -eq 200 -and $b.StatusCode -eq 200) { $ok = $true; break }
   } catch { }
 }
-if (-not $ok) { Write-Host 'Servers did not answer in 60 s. Look at the two new windows for the error (usually the MongoDB URI).' -ForegroundColor Red; exit 1 }
+if (-not $ok) { Write-Host 'Servers did not answer in 2 minutes. Look at the two new windows for the error (usually the MongoDB URI).' -ForegroundColor Red; exit 1 }
 Write-Host 'Both servers are up. Starting the app in Chrome...' -ForegroundColor Green
 Set-Location "$root\mobile"
-flutter run -d chrome --dart-define=API_BASE=http://localhost:4000/api/v1
+flutter run -d chrome --no-web-resources-cdn --dart-define=API_BASE=http://localhost:4000/api/v1

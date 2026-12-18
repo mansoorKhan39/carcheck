@@ -1,9 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
-import '../config.dart';
-
-/// Every colour of the app in one place. Light = soft cloud-white with calm teal. Dark = deep navy.
+/// Every colour of the app in one place. Dark = near-black with a lime accent (the main look). Light = paper and ink.
 class Pal {
   const Pal({
     required this.paper,
@@ -46,45 +43,45 @@ class Pal {
   final Color lilac;
 
   static const Pal light = Pal(
-    paper: Color(0xFFF5F7FB),
+    paper: Color(0xFFF2F2EF),
     surface: Color(0xFFFFFFFF),
-    soft: Color(0xFFE9EEF6),
-    text: Color(0xFF1F2A44),
-    muted: Color(0xFF64708A),
-    border: Color(0xFFE2E8F2),
-    shadow: Color(0x1A2B3A67),
-    accent: Color(0xFF0B8A7D),
+    soft: Color(0xFFE6E6E2),
+    text: Color(0xFF111113),
+    muted: Color(0xFF6B6B73),
+    border: Color(0xFFE0E0DB),
+    shadow: Color(0x14000000),
+    accent: Color(0xFF111113),
     onAccent: Color(0xFFFFFFFF),
-    chili: Color(0xFFE0485A),
-    green: Color(0xFF23A26D),
-    blue: Color(0xFF4F7CF0),
-    orange: Color(0xFFF2994A),
-    mint: Color(0xFFDDF5EC),
-    peach: Color(0xFFFFE9DF),
-    sky: Color(0xFFE3EDFF),
-    butter: Color(0xFFFFF3CF),
-    lilac: Color(0xFFEDE6FF),
+    chili: Color(0xFFD93B40),
+    green: Color(0xFF1F9D57),
+    blue: Color(0xFF3F6FE0),
+    orange: Color(0xFFE88428),
+    mint: Color(0xFFDDF3E6),
+    peach: Color(0xFFFBE5DF),
+    sky: Color(0xFFE2EAFB),
+    butter: Color(0xFFF6F0CC),
+    lilac: Color(0xFFECE6F8),
   );
 
   static const Pal dark = Pal(
-    paper: Color(0xFF111827),
-    surface: Color(0xFF1B2436),
-    soft: Color(0xFF263148),
-    text: Color(0xFFEAF0FA),
-    muted: Color(0xFF9AA8C2),
-    border: Color(0xFF2C3850),
-    shadow: Color(0x66000000),
-    accent: Color(0xFF2CC4B2),
-    onAccent: Color(0xFF08201D),
-    chili: Color(0xFFFF7A87),
-    green: Color(0xFF4CD68F),
-    blue: Color(0xFF7FA2FF),
-    orange: Color(0xFFFFB067),
-    mint: Color(0xFF173A33),
-    peach: Color(0xFF3A2A2B),
-    sky: Color(0xFF1D2B4A),
-    butter: Color(0xFF38331A),
-    lilac: Color(0xFF2B2748),
+    paper: Color(0xFF0D0D0F),
+    surface: Color(0xFF1A1A1D),
+    soft: Color(0xFF2A2A2E),
+    text: Color(0xFFF4F4F5),
+    muted: Color(0xFF9C9CA5),
+    border: Color(0x24FFFFFF),
+    shadow: Color(0x00000000),
+    accent: Color(0xFFF4F4F5),
+    onAccent: Color(0xFF0D0D0F),
+    chili: Color(0xFFFF4D55),
+    green: Color(0xFF7FD0FF),
+    blue: Color(0xFF9DB6FF),
+    orange: Color(0xFFFFA94D),
+    mint: Color(0xFF121E27),
+    peach: Color(0xFF2B1A1B),
+    sky: Color(0xFF161E2C),
+    butter: Color(0xFF2A2314),
+    lilac: Color(0xFF211D2E),
   );
 
   static Pal of(BuildContext context) =>
@@ -102,20 +99,15 @@ class Breakpoints {
 /// Side padding that grows with the screen.
 double hPad(BuildContext context) => MediaQuery.sizeOf(context).width < 600 ? 16 : 28;
 
-/// Big, heavy poster font for headings, numbers and stamps.
-TextStyle displayStyle(double size, Color color, {double spacing = -0.3, double? height}) {
-  if (kUseGoogleFonts) {
-    return GoogleFonts.getFont(
-      'Plus Jakarta Sans',
+/// Montserrat bold for headings and numbers. The font files are inside the app (assets/fonts), so no internet is needed.
+TextStyle displayStyle(double size, Color color, {double spacing = -0.3, double? height}) => TextStyle(
+      fontFamily: 'Montserrat',
       fontSize: size,
       color: color,
-      fontWeight: FontWeight.w800,
+      fontWeight: FontWeight.w600,
       letterSpacing: spacing,
       height: height,
     );
-  }
-  return TextStyle(fontSize: size, color: color, fontWeight: FontWeight.w800, letterSpacing: spacing, height: height);
-}
 
 /// One look for every text field.
 InputDecoration fieldDecoration(
@@ -126,7 +118,7 @@ InputDecoration fieldDecoration(
 }) {
   final p = Pal.of(context);
   OutlineInputBorder line(Color c, double w) => OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(20),
         borderSide: BorderSide(color: c, width: w),
       );
   return InputDecoration(
@@ -134,19 +126,23 @@ InputDecoration fieldDecoration(
     hintText: hint,
     helperText: helper,
     filled: true,
-    fillColor: p.surface,
-    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+    fillColor: const Color(0x14FFFFFF),
+    contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 18),
     labelStyle: TextStyle(color: p.muted, fontWeight: FontWeight.w600),
-    border: line(p.border, 1.2),
-    enabledBorder: line(p.border, 1.2),
-    focusedBorder: line(p.accent, 1.8),
+    floatingLabelStyle: WidgetStateTextStyle.resolveWith(
+      (states) => TextStyle(
+        color: states.contains(WidgetState.focused) ? p.accent : p.muted,
+        fontWeight: FontWeight.w700,
+      ),
+    ),
+    hintStyle: TextStyle(color: p.muted.withAlpha(150), fontWeight: FontWeight.w500),
+    border: line(p.muted.withAlpha(90), 1.4),
+    enabledBorder: line(p.muted.withAlpha(90), 1.4),
+    focusedBorder: line(p.accent, 2),
     errorBorder: line(p.chili, 1.2),
     focusedErrorBorder: line(p.chili, 1.8),
   );
 }
-
-TextStyle? _workSans(TextStyle? style) =>
-    style == null ? null : GoogleFonts.getFont('Plus Jakarta Sans', textStyle: style);
 
 class AppTheme {
   static ThemeData build(Brightness brightness) {
@@ -164,35 +160,18 @@ class AppTheme {
       colorScheme: scheme,
       scaffoldBackgroundColor: p.paper,
     );
-    var text = base.textTheme.apply(bodyColor: p.text, displayColor: p.text);
-    if (kUseGoogleFonts) {
-      // Only TextStyle is used here (not GoogleFonts.getTextTheme), so this works with every
-      // google_fonts version, also the ones that bring their own TextTheme type.
-      text = text.copyWith(
-        displayLarge: _workSans(text.displayLarge),
-        displayMedium: _workSans(text.displayMedium),
-        displaySmall: _workSans(text.displaySmall),
-        headlineLarge: _workSans(text.headlineLarge),
-        headlineMedium: _workSans(text.headlineMedium),
-        headlineSmall: _workSans(text.headlineSmall),
-        titleLarge: _workSans(text.titleLarge),
-        titleMedium: _workSans(text.titleMedium),
-        titleSmall: _workSans(text.titleSmall),
-        bodyLarge: _workSans(text.bodyLarge),
-        bodyMedium: _workSans(text.bodyMedium),
-        bodySmall: _workSans(text.bodySmall),
-        labelLarge: _workSans(text.labelLarge),
-        labelMedium: _workSans(text.labelMedium),
-        labelSmall: _workSans(text.labelSmall),
-      );
-    }
+    final plain = base.textTheme.apply(fontFamily: 'Montserrat', bodyColor: p.text, displayColor: p.text);
+    // text typed into fields: bigger, bolder, full white
+    final text = plain.copyWith(
+      bodyLarge: plain.bodyLarge?.copyWith(fontSize: 16, fontWeight: FontWeight.w600, color: p.text),
+    );
     return base.copyWith(
       textTheme: text,
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
         backgroundColor: p.text,
         contentTextStyle: TextStyle(color: p.paper, fontWeight: FontWeight.w600),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       ),
     );
   }

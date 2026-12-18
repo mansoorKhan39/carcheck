@@ -62,16 +62,15 @@ class _LoginScreenState extends State<LoginScreen> {
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         decoration: BoxDecoration(
           color: p.surface,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(30),
           border: Border.all(color: p.border, width: 1),
-          boxShadow: [BoxShadow(color: p.shadow, offset: const Offset(0, 6), blurRadius: 18)],
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(icon, size: 18, color: p.text),
             const SizedBox(width: 8),
-            Text(text, style: TextStyle(fontWeight: FontWeight.w800, color: p.text)),
+            Text(text, style: TextStyle(fontWeight: FontWeight.w600, color: p.text, fontSize: 13)),
           ],
         ),
       ),
@@ -84,30 +83,28 @@ class _LoginScreenState extends State<LoginScreen> {
     return Container(
       width: double.infinity,
       padding: EdgeInsets.fromLTRB(pad, wide ? 56 : 24, pad, wide ? 56 : 28),
-      decoration: BoxDecoration(
-        color: p.accent,
-        border: wide ? null : Border(bottom: BorderSide(color: p.border, width: 1)),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          BrandMark(color: p.onAccent, size: wide ? 26 : 22),
-          SizedBox(height: wide ? 56 : 24),
-          Text('Check the car.\nThen pay.', style: displayStyle(wide ? 60 : 38, p.onAccent, height: 1.05)),
+          BrandMark(color: p.text, size: wide ? 26 : 22),
+          SizedBox(height: wide ? 28 : 6),
+          Image.asset('assets/images/car.png', height: wide ? 190 : 120, fit: BoxFit.contain),
+          SizedBox(height: wide ? 28 : 10),
+          Text('Check the car.\nThen pay.', style: displayStyle(wide ? 60 : 40, p.text, spacing: -1.4, height: 1.05)),
           const SizedBox(height: 12),
           Text(
             'Gaari lene se pehle check karo.',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: p.onAccent),
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: p.muted),
           ),
           SizedBox(height: wide ? 32 : 20),
           Wrap(
             spacing: 12,
             runSpacing: 14,
             children: [
-              _sticker(context, 'Fair price range', Icons.sell_rounded, -0.03),
-              _sticker(context, 'Red flags with proof', Icons.flag_rounded, 0.02),
-              _sticker(context, 'Questions for the seller', Icons.chat_bubble_rounded, -0.015),
+              _sticker(context, 'Fair price range', Icons.sell_rounded, 0),
+              _sticker(context, 'Red flags with proof', Icons.flag_rounded, 0),
+              _sticker(context, 'Questions for the seller', Icons.chat_bubble_rounded, 0),
             ],
           ),
         ],
@@ -193,7 +190,8 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: LayoutBuilder(
+      body: Glow(
+        child: LayoutBuilder(
         builder: (context, box) {
           if (box.maxWidth >= 900) {
             return Row(
@@ -235,6 +233,7 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
           );
         },
+      ),
       ),
     );
   }

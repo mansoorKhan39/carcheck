@@ -61,13 +61,13 @@ class _HomeShellState extends State<HomeShell> {
               extended: width >= Breakpoints.extendedRail,
               onSelect: (i) => setState(() => _index = i),
             ),
-            Expanded(child: pages),
+            Expanded(child: Glow(child: pages)),
           ],
         ),
       );
     }
     return Scaffold(
-      body: pages,
+      body: Glow(child: pages),
       bottomNavigationBar: _BottomBar(index: _index, onSelect: (i) => setState(() => _index = i)),
     );
   }
@@ -82,47 +82,38 @@ class _BottomBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = Pal.of(context);
-    return Container(
-      decoration: BoxDecoration(
-        color: p.surface,
-        border: Border(top: BorderSide(color: p.border, width: 1)),
-      ),
-      child: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(36, 6, 36, 14),
+        child: Container(
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(
+            color: p.surface,
+            borderRadius: BorderRadius.circular(40),
+            border: Border.all(color: p.border, width: 1),
+            boxShadow: const [BoxShadow(color: Color(0x66000000), offset: Offset(0, 8), blurRadius: 24)],
+          ),
           child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
             children: [
               for (var i = 0; i < _navLabels.length; i++)
-                Expanded(
-                  child: Semantics(
-                    button: true,
-                    selected: i == index,
-                    label: _navLabels[i],
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () => onSelect(i),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          AnimatedContainer(
-                            duration: const Duration(milliseconds: 160),
-                            width: 64,
-                            height: 34,
-                            decoration: BoxDecoration(
-                              color: i == index ? p.accent : Colors.transparent,
-                              borderRadius: BorderRadius.circular(17),
-                              border: Border.all(color: i == index ? p.border : Colors.transparent, width: 2),
-                            ),
-                            child: Icon(_navIcons[i], color: i == index ? p.onAccent : p.text),
-                          ),
-                          const SizedBox(height: 3),
-                          Text(
-                            _navLabels[i],
-                            style: TextStyle(fontSize: 12, fontWeight: i == index ? FontWeight.w800 : FontWeight.w600),
-                          ),
-                        ],
+                Semantics(
+                  button: true,
+                  selected: i == index,
+                  label: _navLabels[i],
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => onSelect(i),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 160),
+                      width: 58,
+                      height: 58,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: i == index ? Colors.white : Colors.transparent,
                       ),
+                      child: Icon(_navIcons[i], color: i == index ? const Color(0xFF0B0B0C) : p.muted),
                     ),
                   ),
                 ),
@@ -262,14 +253,46 @@ class HomeTab extends StatelessWidget {
     final hello = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(auth.name.isEmpty ? 'Salam!' : 'Salam, ${auth.name}', style: displayStyle(34, p.text, height: 1.1)),
-        const SizedBox(height: 8),
-        Text(
-          'Paste or type a used-car listing. We check the price and the risks.',
-          style: TextStyle(fontSize: 16, color: p.muted, fontWeight: FontWeight.w600),
+        Text(auth.name.isEmpty ? 'Salam' : 'Salam, ${auth.name}', style: TextStyle(fontSize: 15, color: p.muted, fontWeight: FontWeight.w600)),
+        const SizedBox(height: 10),
+        Text('Check a used car\nbefore you pay', style: displayStyle(38, p.text, spacing: -1.2, height: 1.1)),
+        const SizedBox(height: 24),
+        ChunkyCard(
+          radius: 40,
+          padding: const EdgeInsets.fromLTRB(22, 6, 6, 6),
+          onTap: () => openNewCheck(context),
+          child: Row(
+            children: [
+              Icon(Icons.search_rounded, color: p.muted),
+              const SizedBox(width: 12),
+              Expanded(child: Text('Paste or type a listing', style: TextStyle(color: p.muted, fontWeight: FontWeight.w600))),
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(shape: BoxShape.circle, color: p.accent),
+                child: Icon(Icons.arrow_forward_rounded, color: p.onAccent),
+              ),
+            ],
+          ),
         ),
-        const SizedBox(height: 22),
-        ChunkyButton(label: 'New check', icon: Icons.add_rounded, expand: true, onPressed: () => openNewCheck(context)),
+        const SizedBox(height: 18),
+        ChunkyCard(
+          glow: p.chili,
+          padding: EdgeInsets.zero,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(22, 22, 22, 0),
+                child: Text('Fair price, red flags\nand what to ask the seller.', style: displayStyle(20, p.text, spacing: -0.4, height: 1.22)),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 8, 14, 14),
+                child: Image.asset('assets/images/car.png', width: double.infinity, fit: BoxFit.contain),
+              ),
+            ],
+          ),
+        ),
       ],
     );
 

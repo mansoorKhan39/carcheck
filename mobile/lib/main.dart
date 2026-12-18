@@ -52,7 +52,7 @@ class _CarCheckAppState extends State<CarCheckApp> {
         debugShowCheckedModeBanner: false,
         theme: AppTheme.build(Brightness.light),
         darkTheme: AppTheme.build(Brightness.dark),
-        themeMode: ThemeMode.system,
+        themeMode: ThemeMode.dark,
         home: const _Gate(),
       ),
     );

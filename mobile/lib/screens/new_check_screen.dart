@@ -274,7 +274,8 @@ class _NewCheckScreenState extends State<NewCheckScreen> {
     final priceNumber = _toInt(_price.text);
     final pad = hPad(context);
     return Scaffold(
-      body: Column(
+      body: Glow(
+       child: Column(
         children: [
           TopBar(title: 'New check', onBack: () => Navigator.of(context).maybePop()),
           Expanded(
@@ -317,7 +318,7 @@ class _NewCheckScreenState extends State<NewCheckScreen> {
                               TextFormField(
                                 controller: _mileage,
                                 keyboardType: TextInputType.number,
-                                decoration: fieldDecoration(context, label: 'Mileage (km) *', hint: '60000'),
+                                decoration: fieldDecoration(context, label: 'Kilometres driven *', hint: '60000', helper: 'Odometer reading, not fuel average'),
                                 validator: _intIn(0, 1000000),
                               ),
                               TextFormField(
@@ -379,6 +380,7 @@ class _NewCheckScreenState extends State<NewCheckScreen> {
             ),
           ),
         ],
+      ),
       ),
     );
   }

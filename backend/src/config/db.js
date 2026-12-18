@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const User = require('../models/User');
 
 // Serverless functions start many times; cache the connection so we
 // do not open a new MongoDB connection on every request.
@@ -15,6 +16,9 @@ async function connectDB() {
   }
   try {
     cached.conn = await cached.promise;
+    // Drop old unique indexes left in the users collection by earlier versions of the project
+    // (they make sign-up fail with error 11000 even for a new email).
+    await User.syncIndexes().catch((e) => console.warn('index sync skipped:', e.message));
   } catch (e) {
     cached.promise = null;
     throw e;

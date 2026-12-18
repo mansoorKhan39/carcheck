@@ -76,10 +76,10 @@ class LabelChip extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
         color: tint(color ?? p.blue, p.surface, 70),
-        border: Border.all(color: p.border, width: 1.5),
+        border: Border.all(color: p.border, width: 1),
         borderRadius: BorderRadius.circular(20),
       ),
-      child: Text(text, style: TextStyle(fontSize: 12, color: p.text, fontWeight: FontWeight.w800)),
+      child: Text(text, style: TextStyle(fontSize: 12, color: p.text, fontWeight: FontWeight.w700)),
     );
   }
 }
@@ -87,11 +87,11 @@ class LabelChip extends StatelessWidget {
 Color severityColor(String severity) {
   switch (severity) {
     case 'HIGH':
-      return const Color(0xFFD62839);
+      return const Color(0xFFFF5A5F);
     case 'MEDIUM':
-      return const Color(0xFFFB8500);
+      return const Color(0xFFFFA45C);
     default:
-      return const Color(0xFF8A8599);
+      return const Color(0xFF8E8E96);
   }
 }
 
@@ -108,21 +108,21 @@ class VerdictStyle {
 VerdictStyle verdictStyle(String? v) {
   switch (v) {
     case 'GOOD_DEAL':
-      return const VerdictStyle('Good deal', 'Priced below the fair range.', Color(0xFF2EAD6B), Color(0xFF1D1A2F), Icons.thumb_up_alt_outlined);
+      return const VerdictStyle('Good deal', 'Priced below the fair range.', Color(0xFF7FD0FF), Color(0xFF0B0B0C), Icons.thumb_up_alt_outlined);
     case 'FAIR':
-      return const VerdictStyle('Fair', 'Priced within the fair range.', Color(0xFF2563EB), Colors.white, Icons.balance);
+      return const VerdictStyle('Fair', 'Priced within the fair range.', Color(0xFFE8E8EC), Color(0xFF0B0B0C), Icons.balance);
     case 'OVERPRICED':
-      return const VerdictStyle('Overpriced', 'Priced above the fair range.', Color(0xFFFB8500), Color(0xFF1D1A2F), Icons.trending_up);
+      return const VerdictStyle('Overpriced', 'Priced above the fair range.', Color(0xFFFFA94D), Color(0xFF0B0B0C), Icons.trending_up);
     case 'SUSPICIOUS':
       return const VerdictStyle(
         'Suspicious',
         'Something looks wrong. Verify the car and the seller before going further.',
-        Color(0xFFD62839),
-        Colors.white,
+        Color(0xFFFF4D55),
+        Color(0xFF0B0B0C),
         Icons.warning_amber_rounded,
       );
     default:
-      return const VerdictStyle('Unknown', '', Color(0xFF8A8599), Colors.white, Icons.help_outline);
+      return const VerdictStyle('Unknown', '', Color(0xFF8E8E96), Color(0xFF0B0B0C), Icons.help_outline);
   }
 }
 
@@ -147,7 +147,7 @@ class VerdictBadge extends StatelessWidget {
         children: [
           Icon(s.icon, size: 14, color: s.onColor),
           const SizedBox(width: 5),
-          Text(s.label, style: TextStyle(fontSize: 12, color: s.onColor, fontWeight: FontWeight.w800)),
+          Text(s.label, style: TextStyle(fontSize: 12, color: s.onColor, fontWeight: FontWeight.w700)),
         ],
       ),
     );
@@ -258,24 +258,41 @@ class ReportTile extends StatelessWidget {
   final VoidCallback onTap;
   final VoidCallback? onDelete;
 
+  Widget _stat(BuildContext context, IconData icon, String text) {
+    final p = Pal.of(context);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 16, color: p.muted),
+        const SizedBox(width: 6),
+        Text(text, style: TextStyle(color: p.text, fontWeight: FontWeight.w600, fontSize: 13)),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = Pal.of(context);
     final failed = report.status != 'DONE';
+    final f = report.fields;
+    final city = f.city;
+    final fuel = f.fuel;
+    final sub = [
+      if (city != null && city.isNotEmpty) titleCase(city),
+      if (fuel != null && fuel.isNotEmpty) titleCase(fuel),
+      dateLabel(report.createdAt),
+    ].join('  -  ');
     return ChunkyCard(
       onTap: onTap,
+      glow: failed ? p.chili : verdictStyle(report.verdict).color,
+      padding: const EdgeInsets.all(20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
               Expanded(
-                child: Text(
-                  report.title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: displayStyle(18, p.text, spacing: 0),
-                ),
+                child: Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: p.muted, fontWeight: FontWeight.w600, fontSize: 13)),
               ),
               if (onDelete != null)
                 IconButton(
@@ -284,21 +301,20 @@ class ReportTile extends StatelessWidget {
                   onPressed: onDelete,
                   icon: Icon(Icons.delete_outline_rounded, color: p.muted),
                 ),
+              RoundIconButton(icon: Icons.north_east_rounded, onTap: onTap, light: true, size: 40, label: 'Open report'),
             ],
           ),
-          const SizedBox(height: 8),
-          Row(
+          const SizedBox(height: 10),
+          Text(report.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: displayStyle(26, p.text, spacing: -0.6, height: 1.12)),
+          const SizedBox(height: 18),
+          Wrap(
+            spacing: 16,
+            runSpacing: 10,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              if (failed) const LabelChip('Failed', color: Color(0xFFD62839)) else VerdictBadge(report.verdict),
-              const SizedBox(width: 10),
-              Flexible(
-                child: Text(
-                  'Asking ${lakh(report.fields.price)}  -  ${dateLabel(report.createdAt)}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: p.muted, fontWeight: FontWeight.w600),
-                ),
-              ),
+              if (failed) const LabelChip('Failed', color: Color(0xFFFF5A5F)) else VerdictBadge(report.verdict),
+              _stat(context, Icons.sell_outlined, lakh(f.price)),
+              _stat(context, Icons.speed_rounded, '${groupDigits(f.mileage)} km'),
             ],
           ),
         ],

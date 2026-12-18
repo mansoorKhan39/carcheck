@@ -25,7 +25,8 @@ class ChunkyCard extends StatelessWidget {
     this.padding = const EdgeInsets.all(16),
     this.onTap,
     this.hardShadow = true,
-    this.radius = 16,
+    this.radius = 28,
+    this.glow,
   });
 
   final Widget child;
@@ -34,6 +35,7 @@ class ChunkyCard extends StatelessWidget {
   final VoidCallback? onTap;
   final bool hardShadow;
   final double radius;
+  final Color? glow; // soft coloured light in the bottom-right corner
 
   @override
   Widget build(BuildContext context) {
@@ -42,16 +44,51 @@ class ChunkyCard extends StatelessWidget {
       borderRadius: BorderRadius.circular(radius),
       side: BorderSide(color: p.border, width: 1),
     );
+    // On the dark theme a plain card is "glass": a faint white gradient over the page background.
+    final glass = color == null && Theme.of(context).brightness == Brightness.dark;
+    Widget inner = InkWell(
+          onTap: onTap,
+          child: glow == null
+              ? Padding(padding: padding, child: child)
+              : Stack(
+                  children: [
+                    Positioned.fill(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: RadialGradient(
+                            center: const Alignment(1.05, 1.15),
+                            radius: 1.1,
+                            colors: [glow!.withAlpha(75), Colors.transparent],
+                          ),
+                        ),
+                      ),
+                    ),
+                    Padding(padding: padding, child: child),
+                  ],
+                ),
+        );
+    if (glass) {
+      inner = Ink(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0x2AFFFFFF), Color(0x0AFFFFFF)],
+          ),
+        ),
+        child: inner,
+      );
+    }
     return Container(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(radius),
         boxShadow: hardShadow ? [BoxShadow(color: p.shadow, offset: const Offset(0, 6), blurRadius: 18)] : null,
       ),
       child: Material(
-        color: color ?? p.surface,
+        color: glass ? Colors.transparent : (color ?? p.surface),
         shape: shape,
         clipBehavior: Clip.antiAlias,
-        child: InkWell(onTap: onTap, child: Padding(padding: padding, child: child)),
+        child: inner,
       ),
     );
   }
@@ -100,7 +137,7 @@ class _ChunkyButtonState extends State<ChunkyButton> {
       widget.label,
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
-      style: TextStyle(color: fg, fontWeight: FontWeight.w800, fontSize: widget.compact ? 14 : 16),
+      style: TextStyle(color: fg, fontWeight: FontWeight.w700, fontSize: widget.compact ? 13 : 15),
     );
     final content = Row(
       mainAxisSize: widget.expand ? MainAxisSize.max : MainAxisSize.min,
@@ -133,13 +170,13 @@ class _ChunkyButtonState extends State<ChunkyButton> {
           duration: const Duration(milliseconds: 90),
           curve: Curves.easeOut,
           margin: const EdgeInsets.only(bottom: 2),
-          constraints: BoxConstraints(minHeight: widget.compact ? 40 : 50),
-          padding: EdgeInsets.symmetric(horizontal: widget.compact ? 14 : 20, vertical: 10),
+          constraints: BoxConstraints(minHeight: widget.compact ? 42 : 56),
+          padding: EdgeInsets.symmetric(horizontal: widget.compact ? 16 : 24, vertical: 10),
           decoration: BoxDecoration(
             color: fill,
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(40),
             border: Border.all(color: (enabled && fill != p.surface) ? fill : p.border, width: 1),
-            boxShadow: enabled && !pressed ? [BoxShadow(color: p.shadow, offset: const Offset(0, 6), blurRadius: 14)] : null,
+            boxShadow: null,
           ),
           child: content,
         ),
@@ -179,7 +216,7 @@ class ChunkyChip extends StatelessWidget {
             color: fill,
             borderRadius: BorderRadius.circular(22),
             border: Border.all(color: p.border, width: 1),
-            boxShadow: selected ? [BoxShadow(color: p.shadow, offset: const Offset(0, 6), blurRadius: 18)] : null,
+            boxShadow: null,
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -216,7 +253,7 @@ class ChunkyToggle<T> extends StatelessWidget {
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
         color: p.surface,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(30),
         border: Border.all(color: p.border, width: 1),
       ),
       child: Row(
@@ -237,14 +274,13 @@ class ChunkyToggle<T> extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
                     decoration: BoxDecoration(
                       color: values[i] == selected ? p.accent : Colors.transparent,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: values[i] == selected ? p.border : Colors.transparent, width: 2),
+                      borderRadius: BorderRadius.circular(26),
                     ),
                     child: Text(
                       labels[i],
                       textAlign: TextAlign.center,
                       style: TextStyle(
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w700,
                         color: values[i] == selected ? p.onAccent : p.text,
                       ),
                     ),
@@ -406,7 +442,7 @@ class TopBar extends StatelessWidget {
                 button: true,
                 label: 'Back',
                 child: ChunkyCard(
-                  radius: 12,
+                  radius: 23,
                   padding: EdgeInsets.zero,
                   onTap: onBack,
                   child: const SizedBox(width: 46, height: 46, child: Icon(Icons.arrow_back_rounded)),
@@ -542,4 +578,93 @@ Future<bool?> showChunkyConfirm(
       );
     },
   );
+}
+
+
+/// The page background of the dark theme: grey light at the top, near-black in the middle, deep red at the bottom.
+class Glow extends StatelessWidget {
+  const Glow({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (Theme.of(context).brightness != Brightness.dark) return child;
+    return Stack(
+      children: [
+        const Positioned.fill(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Color(0xFF2C2C30), Color(0xFF161618), Color(0xFF0C0C0D), Color(0xFF220F11)],
+                stops: [0, 0.34, 0.66, 1],
+              ),
+            ),
+          ),
+        ),
+        const Positioned.fill(
+          child: IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: RadialGradient(
+                  center: Alignment(1.05, 1.1),
+                  radius: 0.95,
+                  colors: [Color(0x66D3202B), Color(0x00D3202B)],
+                ),
+              ),
+            ),
+          ),
+        ),
+        const Positioned.fill(
+          child: IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: RadialGradient(
+                  center: Alignment(-0.7, -1.15),
+                  radius: 0.9,
+                  colors: [Color(0x1FFFFFFF), Color(0x00FFFFFF)],
+                ),
+              ),
+            ),
+          ),
+        ),
+        child,
+      ],
+    );
+  }
+}
+
+/// A round icon button (back, arrow, send).
+class RoundIconButton extends StatelessWidget {
+  const RoundIconButton({super.key, required this.icon, required this.onTap, this.light = false, this.size = 46, this.label});
+
+  final IconData icon;
+  final VoidCallback? onTap;
+  final bool light; // white circle with a dark icon
+  final double size;
+  final String? label;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Pal.of(context);
+    return Semantics(
+      button: true,
+      label: label,
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          width: size,
+          height: size,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: light ? Colors.white : p.surface,
+            border: Border.all(color: light ? Colors.white : p.border, width: 1),
+          ),
+          child: Icon(icon, size: size * 0.46, color: light ? const Color(0xFF0B0B0C) : p.text),
+        ),
+      ),
+    );
+  }
 }

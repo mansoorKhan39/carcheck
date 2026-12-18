@@ -1,9 +1,9 @@
-CarCheck PK - final project (v2: unlimited checks, photo + video check)
+CarCheck PK
 
-Commands (CMD, from this folder):
-1. setup.cmd        once: installs everything, asks for MongoDB URI + Gemini key, writes backend\.env, loads data
-2. run.cmd          starts ML service + backend + the app in Chrome
-3. build_apk.cmd    builds CarCheck-PK.apk
+The backend and ML service run on Vercel, so you do NOT need to start them.
 
-If you extracted this OVER an existing project: run  cd mobile  then  flutter pub get  (new video plugin), then run.cmd.
+app.cmd          runs the app in Chrome (talks to https://backend-tau-six-16.vercel.app)
+build_apk.cmd    builds CarCheck-PK.apk (also uses the Vercel backend)
+run.cmd          only for local testing of the backend and ML service on your laptop
+
 Never zip or upload backend\.env (it holds your secrets).

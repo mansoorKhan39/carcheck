@@ -77,11 +77,13 @@ class _ReportScreenState extends State<ReportScreen> {
       body = const Center(child: CircularProgressIndicator());
     }
     return Scaffold(
-      body: Column(
-        children: [
-          TopBar(title: r?.title ?? 'Report', onBack: () => Navigator.of(context).maybePop()),
-          Expanded(child: body),
-        ],
+      body: Glow(
+        child: Column(
+          children: [
+            TopBar(title: 'Report', onBack: () => Navigator.of(context).maybePop()),
+            Expanded(child: body),
+          ],
+        ),
       ),
     );
   }
@@ -112,14 +114,14 @@ class _Tabs extends StatelessWidget {
                 dividerColor: Colors.transparent,
                 indicatorSize: TabBarIndicatorSize.tab,
                 indicator: BoxDecoration(
-                  color: p.accent,
-                  borderRadius: BorderRadius.circular(14),
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(30),
                 ),
-                labelColor: p.onAccent,
-                unselectedLabelColor: p.text,
-                labelStyle: const TextStyle(fontWeight: FontWeight.w800),
+                labelColor: const Color(0xFF0B0B0C),
+                unselectedLabelColor: p.muted,
+                labelStyle: const TextStyle(fontWeight: FontWeight.w700),
                 unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w600),
-                splashBorderRadius: BorderRadius.circular(12),
+                splashBorderRadius: BorderRadius.circular(30),
                 padding: EdgeInsets.zero,
                 labelPadding: const EdgeInsets.symmetric(horizontal: 4),
                 tabs: [
@@ -313,6 +315,22 @@ class _SummaryTabState extends State<SummaryTab> {
     );
   }
 
+  Widget _statTile(BuildContext context, String value, String label) {
+    final p = Pal.of(context);
+    return ChunkyCard(
+      radius: 22,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(value, style: displayStyle(26, p.text, spacing: -0.5)),
+          const SizedBox(height: 2),
+          Text(label, style: TextStyle(color: p.muted, fontSize: 12, fontWeight: FontWeight.w600)),
+        ],
+      ),
+    );
+  }
+
   Widget _gapNote(BuildContext context, int asking, int mid) {
     final p = Pal.of(context);
     final pct = ((asking - mid) / mid * 100).round();
@@ -382,31 +400,54 @@ class _SummaryTabState extends State<SummaryTab> {
     final low = r.priceLow;
     final mid = r.priceMid;
     final high = r.priceHigh;
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final stampColor = dark ? style.color : Color.lerp(style.color, p.text, 0.3)!;
+    final city = r.fields.city;
+    final fuel = r.fields.fuel;
+    final sub = [
+      if (city != null && city.isNotEmpty) titleCase(city),
+      if (fuel != null && fuel.isNotEmpty) titleCase(fuel),
+      '${groupDigits(r.fields.mileage)} km',
+    ].join('  -  ');
     return [
-      Plate(year: r.fields.year, name: '${r.fields.make} ${r.fields.model}', city: r.fields.city),
-      const SizedBox(height: 24),
+      Text(r.title, style: displayStyle(36, p.text, spacing: -1.1, height: 1.08)),
+      const SizedBox(height: 8),
+      Text(sub, style: TextStyle(color: p.muted, fontWeight: FontWeight.w600)),
+      const SizedBox(height: 20),
+      Row(
+        children: [
+          Expanded(child: _statTile(context, '${r.flags.length}', 'Red flags')),
+          const SizedBox(width: 10),
+          Expanded(child: _statTile(context, '${r.checklist.length}', 'Checks')),
+          const SizedBox(width: 10),
+          Expanded(child: _statTile(context, '${r.findings.length}', 'Findings')),
+        ],
+      ),
+      const SizedBox(height: 16),
       ChunkyCard(
-        color: tint(style.color, p.surface, 50),
-        child: Wrap(
-          spacing: 20,
-          runSpacing: 14,
-          crossAxisAlignment: WrapCrossAlignment.center,
+        glow: style.color,
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Padding(
-              padding: const EdgeInsets.all(6),
-              child: Stamp(text: style.label, color: stampColor, size: 26),
-            ),
-            if (style.meaning.isNotEmpty)
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 340),
-                child: Text(style.meaning, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, height: 1.35)),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+              decoration: BoxDecoration(color: style.color, borderRadius: BorderRadius.circular(30)),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(style.icon, size: 20, color: style.onColor),
+                  const SizedBox(width: 8),
+                  Text(style.label, style: displayStyle(18, style.onColor, spacing: -0.2)),
+                ],
               ),
+            ),
+            if (style.meaning.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Text(style.meaning, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, height: 1.4)),
+            ],
           ],
         ),
       ),
-      const SizedBox(height: 24),
+      const SizedBox(height: 16),
       ChunkyCard(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
