@@ -1,6 +1,4 @@
-2026/12/18-11:57:03.820 27f4 Reusing MANIFEST C:\Users\DELL\AppData\Local\Temp\flutter_tools.1455cd6a\flutter_tools_chrome_device.f48cadca\Default\shared_proto_db/MANIFEST-000001
-2026/12/18-11:57:03.821 27f4 Recovering log #3
-2026/12/18-11:57:03.823 27f4 Reusing old log C:\Users\DELL\AppData\Local\Temp\flutter_tools.1455cd6a\flutter_tools_chrome_device.f48cadca\Default\shared_proto_db/000003.log 
-2026/12/18-11:59:02.219 37a4 Level-0 table #5: started
-2026/12/18-11:59:02.230 37a4 Level-0 table #5: 131540 bytes OK
-2026/12/18-11:59:02.237 37a4 Delete type=0 #3
+2026/12/18-12:19:40.338 1ea0 Reusing MANIFEST C:\Users\DELL\AppData\Local\Temp\flutter_tools.b39f5f2a\flutter_tools_chrome_device.1db7aed9\Default\shared_proto_db/MANIFEST-000001
+2026/12/18-12:19:40.339 1ea0 Recovering log #4
+2026/12/18-12:19:40.340 1ea0 Reusing old log C:\Users\DELL\AppData\Local\Temp\flutter_tools.b39f5f2a\flutter_tools_chrome_device.1db7aed9\Default\shared_proto_db/000004.log 
+2026/12/18-12:19:40.341 1ea0 Delete type=0 #3
