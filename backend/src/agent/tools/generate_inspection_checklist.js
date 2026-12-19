@@ -8,11 +8,10 @@ module.exports = {
     for (const g of generic) for (const item of g.items) items.push({ item, group: g.group, done: false });
     if (ctx.fields.ncp === true) {
       for (const item of [
-        'Ask for the NCP registration or profiling record and check it with the KP Excise and Taxation Department',
-        'Ask Customs whether this vehicle can be registered and used legally today (the rules have changed)',
-        'Check that the chassis and engine numbers on the papers match the car',
-        'Ask in writing where the car may be driven and whether it can be sold or transferred',
-      ]) items.push({ item, group: 'NCP papers', done: false });
+        "Ask for the car's registration or profiling record and check that the chassis and engine numbers match the car",
+        'Ask the seller where the car can be driven and how it can be sold or transferred later',
+        'Compare the price with other NCP cars in Swat and Malakand (our price data covers registered cars)',
+      ]) items.push({ item, group: 'NCP car', done: false });
     }
     const kb = await ctx.services.knowledge.forModel(ctx.fields.make, ctx.fields.model);
     let modelSpecific = 0;

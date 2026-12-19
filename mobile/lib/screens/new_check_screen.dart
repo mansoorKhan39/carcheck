@@ -361,7 +361,7 @@ class _NewCheckScreenState extends State<NewCheckScreen> {
                             onChanged: (v) => setState(() => _ncp = v),
                             title: const Text('NCP car (non-customs-paid)', style: TextStyle(fontWeight: FontWeight.w700)),
                             subtitle: Text(
-                              'Common in Malakand Division. The report adds a warning and a list of papers to verify. It cannot confirm legal status.',
+                              'Common in Swat and Malakand Division. NCP cars sell for less, so the price check treats a lower price as normal.',
                               style: TextStyle(color: p.muted, fontSize: 12, height: 1.35),
                             ),
                           ),

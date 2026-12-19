@@ -9,13 +9,17 @@ module.exports = {
   async run(ctx) {
     const { fields, state, services } = ctx;
     const anomaly = await services.ml.anomaly({ ...carPayload(fields), price: fields.price });
-    const flags = buildFlags({ fields, prediction: state.prediction, anomaly });
+    const ncp = fields.ncp === true;
+    // NCP cars are cheaper than registered cars: a low price alone is not an anomaly for them.
+    const reasons = ncp ? anomaly.reasons.filter((r) => r.code !== 'PRICE_FAR_BELOW_RANGE') : anomaly.reasons;
+    const isAnomaly = ncp ? reasons.length > 0 : anomaly.is_anomaly;
+    const flags = buildFlags({ fields, prediction: state.prediction, anomaly: { ...anomaly, reasons } });
     const range = { low: state.prediction.fair_low, mid: state.prediction.fair_mid, high: state.prediction.fair_high };
     const verdict = decideVerdict({
-      price: fields.price, range,
-      anomaly: { isAnomaly: anomaly.is_anomaly, priceRatio: anomaly.price_ratio, reasonCodes: anomaly.reasons.map((r) => r.code) },
+      price: fields.price, range, ncp,
+      anomaly: { isAnomaly, priceRatio: anomaly.price_ratio, reasonCodes: reasons.map((r) => r.code) },
     });
-    Object.assign(state, { anomaly, flags, verdict });
+    Object.assign(state, { anomaly: ncp ? { ...anomaly, is_anomaly: isAnomaly } : anomaly, flags, verdict });
     return { verdict, redFlags: flags.slice(0, 5).map((f) => ({ title: f.title, severity: f.severity, evidence: f.evidence })), totalFlags: flags.length };
   },
   summarize: (r) => `Verdict ${r.verdict} with ${r.totalFlags} red flag(s)`,

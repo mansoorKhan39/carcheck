@@ -47,14 +47,15 @@ test('photo findings carry a status', async () => {
   const f = await analyzePhoto({ llm, fields, type: 'engine', imageBase64: 'x'.repeat(200), mime: 'image/jpeg' });
   assert.strictEqual(f.status, 'ISSUE');
 });
-test('NCP flag appears only when the seller says the car is NCP, and it never claims a legal verdict', () => {
-  const base = { fields: { ...fields, city: 'Swat', fuel: 'petrol', transmission: 'manual', engineCc: 1300 }, prediction: { confidence: 'HIGH', known_model: true, comparable_count: 100 }, anomaly: { reasons: [] } };
-  assert.strictEqual(buildFlags(base).some((f) => f.code === 'NCP_STATUS'), false);
-  const flags = buildFlags({ ...base, fields: { ...base.fields, ncp: true } });
-  const ncp = flags.find((f) => f.code === 'NCP_STATUS');
-  assert.ok(ncp && ncp.severity === 'HIGH');
-  assert.match(ncp.evidence, /cannot confirm/);
-  assert.doesNotMatch(ncp.evidence, /\blegal to use\b|\bis legal\b/);
+test('NCP cars: a low price is not a flag and not suspicious; normal cars keep the old behaviour', () => {
+  const { decideVerdict } = require('../src/rules/verdict');
+  const range = { low: 3500000, mid: 4300000, high: 5500000 };
+  // a car at 2.2M (about -49% of the middle of the range)
+  assert.strictEqual(decideVerdict({ price: 2200000, range, anomaly: { priceRatio: -0.49, reasonCodes: ['PRICE_FAR_BELOW_RANGE'], isAnomaly: true } }), 'SUSPICIOUS');
+  assert.strictEqual(decideVerdict({ price: 2200000, range, ncp: true, anomaly: { priceRatio: -0.49, reasonCodes: [], isAnomaly: false } }), 'FAIR');
+  assert.strictEqual(decideVerdict({ price: 6500000, range, ncp: true, anomaly: { reasonCodes: [], isAnomaly: false } }), 'OVERPRICED');
+  const base = { fields: { ...fields, city: 'Swat', fuel: 'petrol', transmission: 'manual', engineCc: 1300, ncp: true }, prediction: { confidence: 'HIGH', known_model: true, comparable_count: 100 }, anomaly: { reasons: [] } };
+  assert.strictEqual(buildFlags(base).some((f) => /NCP/.test(f.code)), false);
 });
 test('Roman Pashto draft is kept when it passes the checks and dropped when it does not', () => {
   const allowed = new Set([4300000, 3900000, 2018, 60000]);

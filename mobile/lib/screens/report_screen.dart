@@ -330,24 +330,23 @@ class _SummaryTabState extends State<SummaryTab> {
   Widget _ncpCard(BuildContext context) {
     final p = Pal.of(context);
     return ChunkyCard(
-      color: tint(p.orange, p.surface, 26),
+      color: tint(p.blue, p.surface, 22),
       padding: const EdgeInsets.all(20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(Icons.gavel_rounded, color: p.orange),
+              Icon(Icons.info_outline_rounded, color: p.blue),
               const SizedBox(width: 10),
-              Expanded(child: Text('NCP car: verify the papers', style: displayStyle(18, p.text, spacing: -0.2))),
+              Expanded(child: Text('NCP car (Malakand Division)', style: displayStyle(18, p.text, spacing: -0.2))),
             ],
           ),
           const SizedBox(height: 10),
           for (final line in const [
-            'The legal status of NCP cars has changed over the years and is still unclear in places.',
-            'Ask for the NCP registration or profiling record and check it with the KP Excise and Taxation Department.',
-            'Ask Customs whether this car can be registered and used legally today.',
-            'CarCheck cannot confirm legal status. Do not pay before you have it in writing.',
+            'Our price estimate is for a registered car. NCP cars usually sell for less, so a lower asking price is normal.',
+            'NCP cars are normally used only inside Malakand Division. Think about resale before you buy.',
+            "Ask for the car's registration record and check that the chassis and engine numbers match.",
           ])
             Padding(
               padding: const EdgeInsets.only(bottom: 6),
@@ -596,12 +595,15 @@ class _SummaryTabState extends State<SummaryTab> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (mid != null) ...[
-              const _Label('Most likely price for this car'),
+              _Label(r.fields.ncp ? 'Estimated price if registered' : 'Most likely price for this car'),
               const SizedBox(height: 4),
               Text(lakh(mid), style: displayStyle(42, p.text, spacing: 0)),
               Text(pkr(mid), style: TextStyle(color: p.muted, fontWeight: FontWeight.w600)),
               const SizedBox(height: 12),
-              _gapNote(context, r.fields.price, mid),
+              if (r.fields.ncp)
+                Text('NCP cars usually sell for less than this estimate.', style: TextStyle(color: p.muted, fontWeight: FontWeight.w600))
+              else
+                _gapNote(context, r.fields.price, mid),
               const SizedBox(height: 18),
               const _Label('Asking price'),
               const SizedBox(height: 2),
