@@ -15,6 +15,7 @@ const createSchema = z.object({
   price: z.number().int().positive().max(100_000_000),
   city: optionalText, fuel: optionalText, transmission: optionalText,
   engineCc: z.number().int().min(600).max(6000).optional(),
+  ncp: z.boolean().optional(), // seller says the car is NCP (non-customs-paid)
 });
 
 const dto = (r) => {

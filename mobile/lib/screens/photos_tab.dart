@@ -12,6 +12,7 @@ import '../theme/app_theme.dart';
 import '../util/errors.dart';
 import '../widgets/chunky.dart';
 import '../widgets/common.dart';
+import 'xray_card.dart';
 
 class _Slot {
   const _Slot(this.type, this.title, this.hint, this.icon, {this.video = false});
@@ -48,9 +49,10 @@ class _BadVideo implements Exception {
 
 /// FR-40..46: guided photos. Each photo is sent, analysed and thrown away; only the short finding is kept.
 class PhotosTab extends StatefulWidget {
-  const PhotosTab({super.key, required this.report});
+  const PhotosTab({super.key, required this.report, this.onChanged});
 
   final Report report;
+  final VoidCallback? onChanged; // lets the report screen reload, so the summary shows the new findings
 
   @override
   State<PhotosTab> createState() => _PhotosTabState();
@@ -137,6 +139,7 @@ class _PhotosTabState extends State<PhotosTab> with AutomaticKeepAliveClientMixi
         _done[slot.type] = Finding.fromJson(asMap(r['finding']));
         _busy = null;
       });
+      widget.onChanged?.call();
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -192,6 +195,7 @@ class _PhotosTabState extends State<PhotosTab> with AutomaticKeepAliveClientMixi
         _done[slot.type] = Finding.fromJson(asMap(r['finding']));
         _busy = null;
       });
+      widget.onChanged?.call();
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -284,6 +288,8 @@ class _PhotosTabState extends State<PhotosTab> with AutomaticKeepAliveClientMixi
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            XrayCard(reportId: widget.report.id, onDone: widget.onChanged),
+            const SizedBox(height: 22),
             Text('${_slots.where((x) => _done.containsKey(x.type)).length} of ${_slots.length} photos checked', style: displayStyle(22, p.text)),
             const SizedBox(height: 4),
             Text(

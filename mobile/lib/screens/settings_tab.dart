@@ -66,8 +66,8 @@ class SettingsTab extends StatelessWidget {
               ),
               const SectionTitle('Language of seller messages'),
               ChunkyToggle<String>(
-                values: const ['en', 'roman_urdu'],
-                labels: const ['English', 'Roman Urdu'],
+                values: const ['en', 'roman_urdu', 'roman_pashto'],
+                labels: const ['English', 'Roman Urdu', 'Roman Pashto'],
                 selected: auth.messageLanguage,
                 onChanged: auth.setLanguage,
               ),

@@ -8,7 +8,7 @@ const run = (llm, type = 'tyres') => analyzePhoto({ llm, fields, type, imageBase
 
 test('normal photo gives a finding with confidence', async () => {
   const f = await run(llmSaying({ isPersonalDocument: false, usable: true, finding: 'Rear tyres look worn on the inner edge.', confidence: 'medium' }));
-  assert.deepStrictEqual(f, { type: 'tyres', text: 'Rear tyres look worn on the inner edge.', confidence: 'MEDIUM' });
+  assert.deepStrictEqual(f, { type: 'tyres', text: 'Rear tyres look worn on the inner edge.', confidence: 'MEDIUM', status: 'UNCLEAR' });
 });
 test('personal document is rejected and nothing is returned', async () => {
   await assert.rejects(run(llmSaying({ isPersonalDocument: true, finding: '' })), (e) => e.code === 'PERSONAL_DOCUMENT' && e.status === 422);
@@ -69,7 +69,7 @@ test('video frames: several images go to the AI in one call and the result is a 
   const llm = { vision: async (req) => { seen = req; return { text: '{"isPersonalDocument":false,"usable":true,"finding":"No smoke is visible in the frames.","confidence":"medium"}' }; } };
   const frames = [1, 2, 3].map(() => ({ mime: 'image/jpeg', image: 'x'.repeat(200) }));
   const f = await analyzeFrames({ llm, fields, type: 'video_cold_start', frames });
-  assert.deepStrictEqual(f, { type: 'video_cold_start', text: 'No smoke is visible in the frames.', confidence: 'MEDIUM' });
+  assert.deepStrictEqual(f, { type: 'video_cold_start', text: 'No smoke is visible in the frames.', confidence: 'MEDIUM', status: 'UNCLEAR' });
   assert.strictEqual(seen.images.length, 3);
   assert.match(seen.system, /Sound is NOT analysed/);
 });

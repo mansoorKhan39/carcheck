@@ -49,6 +49,17 @@ class _ReportScreenState extends State<ReportScreen> {
     }
   }
 
+  /// Quietly reloads the report so the summary shows new photo findings.
+  Future<void> _refresh() async {
+    final id = _report?.id ?? widget.reportId;
+    if (id == null) return;
+    try {
+      final r = await context.read<ReportsState>().fetch(id);
+      if (!mounted) return;
+      setState(() => _report = r);
+    } catch (_) {}
+  }
+
   @override
   Widget build(BuildContext context) {
     final r = _report;
@@ -61,7 +72,7 @@ class _ReportScreenState extends State<ReportScreen> {
                 text: 'This report failed. Please try again.',
               ),
             )
-          : _Tabs(report: r);
+          : _Tabs(report: r, onRefresh: _refresh);
     } else if (_error != null) {
       body = Center(
         child: Column(
@@ -90,9 +101,10 @@ class _ReportScreenState extends State<ReportScreen> {
 }
 
 class _Tabs extends StatelessWidget {
-  const _Tabs({required this.report});
+  const _Tabs({required this.report, this.onRefresh});
 
   final Report report;
+  final VoidCallback? onRefresh;
 
   static const List<String> _labels = ['Summary', 'Red flags', 'Checklist', 'Photos', 'Seller', 'Chat', 'How we decided'];
 
@@ -137,7 +149,7 @@ class _Tabs extends StatelessWidget {
                 SummaryTab(report: report),
                 FlagsTab(report: report),
                 ChecklistTab(report: report),
-                PhotosTab(report: report),
+                PhotosTab(report: report, onChanged: onRefresh),
                 SellerTab(report: report),
                 ChatTab(report: report),
                 TraceTab(report: report),
@@ -315,6 +327,131 @@ class _SummaryTabState extends State<SummaryTab> {
     );
   }
 
+  Widget _ncpCard(BuildContext context) {
+    final p = Pal.of(context);
+    return ChunkyCard(
+      color: tint(p.orange, p.surface, 26),
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.gavel_rounded, color: p.orange),
+              const SizedBox(width: 10),
+              Expanded(child: Text('NCP car: verify the papers', style: displayStyle(18, p.text, spacing: -0.2))),
+            ],
+          ),
+          const SizedBox(height: 10),
+          for (final line in const [
+            'The legal status of NCP cars has changed over the years and is still unclear in places.',
+            'Ask for the NCP registration or profiling record and check it with the KP Excise and Taxation Department.',
+            'Ask Customs whether this car can be registered and used legally today.',
+            'CarCheck cannot confirm legal status. Do not pay before you have it in writing.',
+          ])
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('-  '),
+                  Expanded(child: Text(line, style: const TextStyle(fontWeight: FontWeight.w600, height: 1.35))),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// One status per part, from the photo findings. A part with no photo is "Not checked", never "good".
+  Widget _healthCard(BuildContext context) {
+    final p = Pal.of(context);
+    final r = widget.report;
+    const names = ['Engine', 'Tyres', 'Body', 'Interior', 'Dashboard'];
+    const types = [
+      ['engine'],
+      ['tyres'],
+      ['exterior', 'xray', 'video_walkaround'],
+      ['interior'],
+      ['dashboard', 'video_dashboard'],
+    ];
+
+    String statusOf(List<String> ts) {
+      var seen = false;
+      var worst = 'OK';
+      for (final f in r.findings) {
+        if (!ts.contains(f.type)) continue;
+        seen = true;
+        if (f.status == 'ISSUE') return 'ISSUE';
+        if (f.status != 'OK') worst = 'UNCLEAR';
+      }
+      return seen ? worst : 'NONE';
+    }
+
+    Color colorOf(String s) {
+      switch (s) {
+        case 'ISSUE':
+          return p.chili;
+        case 'UNCLEAR':
+          return p.orange;
+        case 'OK':
+          return p.green;
+        default:
+          return p.muted;
+      }
+    }
+
+    String textOf(String s) {
+      switch (s) {
+        case 'ISSUE':
+          return 'Issue seen';
+        case 'UNCLEAR':
+          return 'Needs a mechanic';
+        case 'OK':
+          return 'Nothing visible';
+        default:
+          return 'Not checked';
+      }
+    }
+
+    final statuses = [for (final t in types) statusOf(t)];
+    final checked = statuses.where((s) => s != 'NONE').length;
+    return ChunkyCard(
+      padding: const EdgeInsets.all(20),
+      onTap: () => DefaultTabController.maybeOf(context)?.animateTo(3),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(child: Text('Vehicle health', style: displayStyle(20, p.text, spacing: -0.3))),
+              Text('$checked of ${names.length} checked', style: TextStyle(color: p.muted, fontWeight: FontWeight.w600, fontSize: 13)),
+            ],
+          ),
+          const SizedBox(height: 12),
+          for (var i = 0; i < names.length; i++)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Row(
+                children: [
+                  Container(width: 10, height: 10, decoration: BoxDecoration(shape: BoxShape.circle, color: colorOf(statuses[i]))),
+                  const SizedBox(width: 12),
+                  Expanded(child: Text(names[i], style: const TextStyle(fontWeight: FontWeight.w700))),
+                  Text(textOf(statuses[i]), style: TextStyle(color: colorOf(statuses[i]), fontWeight: FontWeight.w700, fontSize: 13)),
+                ],
+              ),
+            ),
+          const SizedBox(height: 8),
+          Text(
+            'Based on your photos. "Nothing visible" never means the part is good: a mechanic must check it.',
+            style: TextStyle(color: p.muted, fontSize: 12, height: 1.35),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _statTile(BuildContext context, String value, String label) {
     final p = Pal.of(context);
     return ChunkyCard(
@@ -447,6 +584,12 @@ class _SummaryTabState extends State<SummaryTab> {
           ],
         ),
       ),
+      const SizedBox(height: 16),
+      if (r.fields.ncp) ...[
+        _ncpCard(context),
+        const SizedBox(height: 16),
+      ],
+      _healthCard(context),
       const SizedBox(height: 16),
       ChunkyCard(
         child: Column(
@@ -819,7 +962,7 @@ class _SellerTabState extends State<SellerTab> {
   Widget build(BuildContext context) {
     final p = Pal.of(context);
     final r = widget.report;
-    final draft = _lang == 'en' ? r.draftEn : r.draftRomanUrdu;
+    final draft = _lang == 'en' ? r.draftEn : (_lang == 'roman_pashto' ? r.draftRomanPashto : r.draftRomanUrdu);
     final questions = r.sellerQuestions;
     return _Page(
       child: Column(
@@ -828,8 +971,8 @@ class _SellerTabState extends State<SellerTab> {
           Text('Message for the seller', style: displayStyle(22, p.text)),
           const SizedBox(height: 12),
           ChunkyToggle<String>(
-            values: const ['en', 'roman_urdu'],
-            labels: const ['English', 'Roman Urdu'],
+            values: const ['en', 'roman_urdu', 'roman_pashto'],
+            labels: const ['English', 'Roman Urdu', 'Roman Pashto'],
             selected: _lang,
             onChanged: (v) => setState(() => _lang = v),
           ),
@@ -839,7 +982,7 @@ class _SellerTabState extends State<SellerTab> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 SelectableText(
-                  draft ?? 'No message was prepared for this report.',
+                  draft ?? (_lang == 'roman_pashto' ? 'No Roman Pashto message was written for this report. Use English or Roman Urdu.' : 'No message was prepared for this report.'),
                   style: const TextStyle(fontSize: 16, height: 1.45),
                 ),
                 if (draft != null) ...[
@@ -858,6 +1001,13 @@ class _SellerTabState extends State<SellerTab> {
             ),
           ),
           const SizedBox(height: 12),
+          if (_lang == 'roman_pashto' && draft != null) ...[
+            Text(
+              'Roman Pashto is written by the AI. Please ask a Pashto speaker to check it before you send it.',
+              style: TextStyle(color: p.orange, fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 8),
+          ],
           Text(
             'Read and edit the message before you send it. Never pay an advance before you see the car and the papers.',
             style: TextStyle(color: p.muted, fontWeight: FontWeight.w600),

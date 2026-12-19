@@ -31,6 +31,7 @@ class CarFields {
     this.fuel,
     this.transmission,
     this.engineCc,
+    this.ncp = false,
   });
 
   final String make;
@@ -42,6 +43,7 @@ class CarFields {
   final String? fuel;
   final String? transmission;
   final int? engineCc;
+  final bool ncp; // the seller says the car is NCP (non-customs-paid)
 
   factory CarFields.fromJson(Map<String, dynamic> j) => CarFields(
         make: asStr(j['make']),
@@ -53,6 +55,7 @@ class CarFields {
         fuel: nz(j['fuel']),
         transmission: nz(j['transmission']),
         engineCc: asInt(j['engineCc']),
+        ncp: j['ncp'] == true,
       );
 }
 
@@ -104,16 +107,18 @@ class ChecklistItem {
 
 /// One short result of a photo check (the photo itself is never stored).
 class Finding {
-  Finding({required this.type, required this.text, required this.confidence});
+  Finding({required this.type, required this.text, required this.confidence, this.status = 'UNCLEAR'});
 
   final String type;
   final String text;
   final String confidence; // HIGH | MEDIUM | LOW
+  final String status; // OK (nothing visible) | ISSUE | UNCLEAR
 
   factory Finding.fromJson(Map<String, dynamic> j) => Finding(
         type: asStr(j['type']),
         text: asStr(j['text']),
         confidence: nz(j['confidence']) ?? 'LOW',
+        status: nz(j['status']) ?? 'UNCLEAR',
       );
 }
 
@@ -136,6 +141,7 @@ class Report {
     required this.sellerQuestions,
     this.draftEn,
     this.draftRomanUrdu,
+    this.draftRomanPashto,
     this.negTarget,
     this.negWalkAway,
     this.negNote,
@@ -160,6 +166,7 @@ class Report {
   final List<String> sellerQuestions;
   final String? draftEn;
   final String? draftRomanUrdu;
+  final String? draftRomanPashto;
   final int? negTarget;
   final int? negWalkAway;
   final String? negNote;
@@ -192,6 +199,7 @@ class Report {
       sellerQuestions: questions is List ? questions.map((e) => e.toString()).toList() : <String>[],
       draftEn: nz(drafts['en']),
       draftRomanUrdu: nz(drafts['romanUrdu']),
+      draftRomanPashto: nz(drafts['romanPashto']),
       negTarget: asInt(neg['target']),
       negWalkAway: asInt(neg['walkAway']),
       negNote: nz(neg['note']),

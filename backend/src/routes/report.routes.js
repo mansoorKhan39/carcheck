@@ -21,6 +21,7 @@ router.post('/:id/feedback', wrap(c.feedback));
 router.patch('/:id/checklist', wrap(c.tick));
 router.get('/:id/chat', wrap(chat.history));
 router.post('/:id/chat', chatLimiter, wrap(chat.send));
+router.post('/:id/xray', express.json({ limit: '1200kb' }), photoLimiter, wrap(photo.xray));
 router.post('/:id/video', express.json({ limit: '3mb' }), photoLimiter, wrap(photo.addVideo));
 router.post('/:id/photos', express.json({ limit: '1200kb' }), photoLimiter, wrap(photo.add));
 router.delete('/:id', wrap(c.remove));

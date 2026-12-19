@@ -42,6 +42,16 @@ function buildFlags({ fields, prediction, anomaly }) {
     });
   }
 
+  if (fields.ncp === true) {
+    flags.push({
+      code: 'NCP_STATUS',
+      title: 'NCP (non-customs-paid) vehicle',
+      severity: 'HIGH',
+      confidence: 'HIGH',
+      evidence: 'The seller says this car is NCP. Its legal status can be unclear and the rules have changed over the years. CarCheck cannot confirm it. Verify the papers with the KP Excise and Taxation Department and with Customs before paying.',
+    });
+  }
+
   for (const key of Object.keys(K.MISSING_DETAIL_SEVERITY)) {
     if (isMissing(fields[key])) {
       flags.push({

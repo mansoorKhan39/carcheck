@@ -82,7 +82,11 @@ function validateDrafts(candidate, allowed) {
     if (g.removed > 0) return null;
     if (!numbersAreGrounded(candidate[key], allowed).ok) return null;
   }
-  return { en: candidate.en, romanUrdu: candidate.romanUrdu };
+  const out = { en: candidate.en, romanUrdu: candidate.romanUrdu };
+  // Roman Pashto is optional: it is kept only if it passes the same checks (it still needs a native speaker's review).
+  const ps = candidate.romanPashto;
+  if (okDraft(ps) && guardText(ps).removed === 0 && numbersAreGrounded(ps, allowed).ok) out.romanPashto = ps;
+  return out;
 }
 
 module.exports = { guardText, extractNumbers, numbersAreGrounded, verdictMentionsOk, finalizeSummary, validateDrafts, allowedFromState };

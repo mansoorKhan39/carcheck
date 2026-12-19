@@ -20,7 +20,7 @@ const reportSchema = new mongoose.Schema(
     errorCode: String,
     fields: {
       make: String, model: String, year: Number, mileage: Number, city: String,
-      fuel: String, transmission: String, engineCc: Number, price: Number,
+      fuel: String, transmission: String, engineCc: Number, price: Number, ncp: Boolean,
     },
     verdict: { type: String, enum: ['GOOD_DEAL', 'FAIR', 'OVERPRICED', 'SUSPICIOUS'] },
     priceRange: { low: Number, mid: Number, high: Number },
@@ -32,9 +32,9 @@ const reportSchema = new mongoose.Schema(
     comparables: [{ make: String, model: String, year: Number, mileage: Number, city: String, price: Number, _id: false }],
     checklist: [{ item: String, group: String, done: { type: Boolean, default: false } }],
     sellerQuestions: [String],
-    drafts: { en: String, romanUrdu: String },
+    drafts: { en: String, romanUrdu: String, romanPashto: String },
     negotiation: { target: Number, walkAway: Number, flagDiscount: Number, note: String, script: String },
-    findings: [{ type: { type: String }, text: String, confidence: String }],
+    findings: [{ type: { type: String }, text: String, confidence: String, status: String }],
   },
   { timestamps: true }
 );

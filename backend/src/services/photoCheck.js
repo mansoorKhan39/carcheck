@@ -22,12 +22,13 @@ const VIDEO_TYPES = {
 const photoError = (code, status = 422) => Object.assign(new Error(code), { code, status });
 
 const SYSTEM = `You help a used-car buyer look at ONE photo of a car. Reply with JSON only, in exactly this shape:
-{"isPersonalDocument": false, "usable": true, "finding": "...", "confidence": "HIGH|MEDIUM|LOW"}
+{"isPersonalDocument": false, "usable": true, "finding": "...", "confidence": "HIGH|MEDIUM|LOW", "status": "OK|ISSUE|UNCLEAR"}
 Rules:
 - If the photo shows a personal document (ID card, CNIC, registration book, licence, papers with a person's name or number) or a close-up of a person's face, set isPersonalDocument to true and leave finding empty.
 - Describe only what is clearly visible. If light, angle or distance make it unclear, set usable to false and say you cannot tell.
 - finding: at most 2 short sentences, plain English, no invented numbers.
 - Use LOW confidence for anything you are not sure about. Use HIGH only for obvious things.
+- status: ISSUE if you clearly see a problem, OK if you see nothing wrong in this photo, UNCLEAR if you cannot tell. OK never means the part is good, only that nothing is visible.
 - Never say the car is safe, good, or free of defects. Hidden problems cannot be seen in a photo.`;
 
 function buildPrompt(type, fields = {}) {
@@ -50,11 +51,14 @@ function finish(res, type) {
   let text = guardText(String(out.finding || '')).text.slice(0, 400);
   let confidence = String(out.confidence || '').toUpperCase();
   if (!['HIGH', 'MEDIUM', 'LOW'].includes(confidence)) confidence = 'LOW';
+  let status = String(out.status || '').toUpperCase();
+  if (!['OK', 'ISSUE', 'UNCLEAR'].includes(status)) status = 'UNCLEAR';
   if (!usable || !text) {
     text = text || 'I cannot tell from this photo. Try better light or another angle, and ask a mechanic to check this part.';
     confidence = 'LOW';
+    status = 'UNCLEAR';
   }
-  return { type, text, confidence };
+  return { type, text, confidence, status };
 }
 
 async function analyzePhoto({ llm, fields, type, imageBase64, mime }) {
