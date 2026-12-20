@@ -8,10 +8,13 @@ const { SHOT_BY_ID, EXTRA_SHOT, MAX_PHOTOS } = require('../rules/shots');
 const { computeCondition } = require('../rules/condition');
 
 // ~900k base64 characters is about 650 KB of image. The app shrinks photos before sending.
+const mimeSchema = z.enum(['image/jpeg', 'image/png', 'image/webp']);
+const b64 = (max) => z.string().min(100).max(max).regex(/^[A-Za-z0-9+/=]+$/);
 const bodySchema = z.object({
   shot: z.string().min(1).max(30), // one of the guided shots, or "extra"
-  mime: z.enum(['image/jpeg', 'image/png', 'image/webp']),
-  image: z.string().min(100).max(900_000).regex(/^[A-Za-z0-9+/=]+$/),
+  mime: mimeSchema.optional(),
+  image: b64(900_000).optional(), // a photo
+  frames: z.array(z.object({ mime: mimeSchema, image: b64(450_000) })).min(2).max(4).optional(), // key frames of a short video
 });
 
 const plain = (x) => (x && typeof x.toObject === 'function' ? x.toObject() : x);
@@ -29,6 +32,8 @@ exports.inspect = async (req, res) => {
   const isExtra = body.shot === 'extra';
   const shot = isExtra ? EXTRA_SHOT : SHOT_BY_ID[body.shot];
   if (!shot) return res.status(400).json({ error: 'VALIDATION_ERROR' });
+  // a video shot needs frames, every other shot needs one photo
+  if (shot.video ? !body.frames : !(body.image && body.mime)) return res.status(400).json({ error: 'VALIDATION_ERROR' });
 
   const replacing = !isExtra && r.findings.some((f) => f.type === body.shot);
   if (!replacing && r.findings.length >= MAX_PHOTOS) return res.status(409).json({ error: 'PHOTO_LIMIT' });
@@ -36,7 +41,7 @@ exports.inspect = async (req, res) => {
   const llm = getLLM();
   if (!llm) throw llmError('AI_NOT_CONFIGURED');
 
-  const result = await inspectPhoto({ llm, fields: r.fields, shot, imageBase64: body.image, mime: body.mime });
+  const result = await inspectPhoto({ llm, fields: r.fields, shot, imageBase64: body.image, mime: body.mime, frames: body.frames });
   const id = isExtra ? `extra_${Date.now().toString(36)}` : body.shot;
   const stored = {
     type: id, text: result.message, confidence: result.confidence, status: result.status, quality: result.quality,

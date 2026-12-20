@@ -345,7 +345,7 @@ class _SummaryTabState extends State<SummaryTab> {
               style: TextStyle(color: p.muted, fontWeight: FontWeight.w600, height: 1.4),
             ),
             const SizedBox(height: 12),
-            ChunkyButton(label: 'Add photos', icon: Icons.add_a_photo_rounded, compact: true, onPressed: () => tabs?.animateTo(3)),
+            ChunkyButton(label: 'Add photos and videos', icon: Icons.add_a_photo_rounded, compact: true, onPressed: () => tabs?.animateTo(3)),
           ],
         ),
       );
@@ -383,11 +383,11 @@ class _SummaryTabState extends State<SummaryTab> {
     final r = widget.report;
     const names = ['Engine', 'Tyres', 'Body', 'Interior', 'Dashboard'];
     const types = [
-      ['engine', 'engine_oil'],
+      ['engine', 'engine_oil', 'video_coldstart'],
       ['tyre_fl', 'tyre_fr', 'tyre_rl', 'tyre_rr'],
-      ['front', 'rear', 'left', 'right', 'boot', 'underbody'],
+      ['front', 'rear', 'left', 'right', 'boot', 'underbody', 'video_walkaround'],
       ['interior', 'rear_seats'],
-      ['dashboard', 'odometer'],
+      ['dashboard', 'odometer', 'video_dashboard'],
     ];
 
     String statusOf(List<String> ts) {

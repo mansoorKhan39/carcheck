@@ -2,9 +2,11 @@ import 'dart:convert';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
+import 'package:video_thumbnail/video_thumbnail.dart';
 
 import '../api/api_client.dart';
 import '../data/shots.dart';
@@ -94,6 +96,69 @@ class _PhotosTabState extends State<PhotosTab> with AutomaticKeepAliveClientMixi
     return 'image/jpeg';
   }
 
+  bool _isVideo(String id) => kShots.any((s) => s.id == id && s.video);
+
+  /// Records or picks a short clip, takes a few key frames on the phone and sends only those frames. The video stays on the phone.
+  Future<void> _pickVideo(String shotId, String? title) async {
+    if (kIsWeb) {
+      setState(() => _errors[shotId] = 'Videos work in the phone app (APK). In Chrome, please use photos.');
+      return;
+    }
+    final source = await _askSource();
+    if (source == null || !mounted) return;
+    final api = context.read<ApiClient>();
+    setState(() {
+      _busy = shotId;
+      _errors.remove(shotId);
+    });
+    try {
+      final file = await _picker.pickVideo(source: source, maxDuration: const Duration(seconds: 30));
+      if (file == null) {
+        if (mounted) setState(() => _busy = null);
+        return;
+      }
+      final frames = <Map<String, String>>[];
+      Uint8List? first;
+      for (final ms in const [1000, 5000, 10000, 16000]) {
+        final bytes = await VideoThumbnail.thumbnailData(video: file.path, imageFormat: ImageFormat.JPEG, maxWidth: 960, quality: 60, timeMs: ms);
+        if (bytes == null || bytes.isEmpty) continue;
+        final image = base64Encode(bytes);
+        if (image.length > 440000) continue;
+        // a clip shorter than the time asked for repeats its last frame, so skip identical frames
+        if (frames.isNotEmpty && frames.last['image'] == image) continue;
+        first ??= bytes;
+        frames.add({'mime': 'image/jpeg', 'image': image});
+      }
+      if (frames.length < 2 || first == null) {
+        if (mounted) {
+          setState(() {
+            _busy = null;
+            _errors[shotId] = 'We could not read that video. Please record 15 to 30 seconds and try again.';
+          });
+        }
+        return;
+      }
+      final codec = await ui.instantiateImageCodec(first);
+      final frame = await codec.getNextFrame();
+      final aspect = frame.image.width / frame.image.height;
+      frame.image.dispose();
+      codec.dispose();
+      final r = await api.post(
+        '/reports/${widget.report.id}/inspect',
+        body: {'shot': shotId, 'frames': frames},
+        timeout: const Duration(seconds: 120),
+      );
+      if (!mounted) return;
+      _applyResult(r, first, aspect, title ?? 'Video');
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _busy = null;
+        _errors[shotId] = friendlyError(e);
+      });
+    }
+  }
+
   /// [shotId] is one of the guided shots, or "extra" for any other photo.
   Future<void> _pick(String shotId, {String? title}) async {
     if (_busy != null) return;
@@ -102,6 +167,7 @@ class _PhotosTabState extends State<PhotosTab> with AutomaticKeepAliveClientMixi
       setState(() => _errors[shotId] = 'You can add up to $kMaxPhotos photos to one report.');
       return;
     }
+    if (_isVideo(shotId)) return _pickVideo(shotId, title);
     final source = await _askSource();
     if (source == null || !mounted) return;
     final api = context.read<ApiClient>();
@@ -139,43 +205,7 @@ class _PhotosTabState extends State<PhotosTab> with AutomaticKeepAliveClientMixi
         timeout: const Duration(seconds: 90),
       );
       if (!mounted) return;
-      final res = asMap(r['result']);
-      final id = asStr(res['id']);
-      final marks = <DamageMark>[];
-      final issues = <FindingIssue>[];
-      final rawIssues = res['issues'];
-      for (final raw in (rawIssues is List ? rawIssues : const [])) {
-        final m = asMap(raw);
-        final box = asMap(m['box']);
-        double? n(dynamic v) => v is num ? v.toDouble().clamp(0.0, 1.0) : null;
-        marks.add(DamageMark(
-          label: asStr(m['label']),
-          severity: asStr(m['severity']),
-          confidence: asStr(m['confidence']),
-          x: n(box['x']),
-          y: n(box['y']),
-          w: n(box['w']),
-          h: n(box['h']),
-        ));
-        issues.add(FindingIssue(asStr(m['label']), asStr(m['severity'])));
-      }
-      final finding = Finding(
-        type: id,
-        text: asStr(res['message']),
-        confidence: nz(res['confidence']) ?? 'LOW',
-        status: nz(res['status']) ?? 'UNCLEAR',
-        quality: nz(res['quality']) ?? 'GOOD',
-        issues: issues,
-        odometerKm: asInt(res['odometerKm']),
-      );
-      setState(() {
-        _done[id] = finding;
-        _fresh[id] = _Fresh(bytes: bytes, aspect: aspect, marks: marks, finding: finding);
-        if (r['condition'] is Map) _condition = Condition.fromJson(asMap(r['condition']));
-        _busy = null;
-      });
-      widget.onChanged?.call();
-      if (mounted) _showResult(id, title ?? 'Photo');
+      _applyResult(r, bytes, aspect, title ?? 'Photo');
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -183,6 +213,47 @@ class _PhotosTabState extends State<PhotosTab> with AutomaticKeepAliveClientMixi
         _errors[shotId] = friendlyError(e);
       });
     }
+  }
+
+  /// Reads the server's answer for one photo or video, updates the list and shows the result sheet.
+  void _applyResult(Map<String, dynamic> r, Uint8List bytes, double aspect, String title) {
+    final res = asMap(r['result']);
+    final id = asStr(res['id']);
+    final marks = <DamageMark>[];
+    final issues = <FindingIssue>[];
+    final rawIssues = res['issues'];
+    for (final raw in (rawIssues is List ? rawIssues : const [])) {
+      final m = asMap(raw);
+      final box = asMap(m['box']);
+      double? n(dynamic v) => v is num ? v.toDouble().clamp(0.0, 1.0) : null;
+      marks.add(DamageMark(
+        label: asStr(m['label']),
+        severity: asStr(m['severity']),
+        confidence: asStr(m['confidence']),
+        x: n(box['x']),
+        y: n(box['y']),
+        w: n(box['w']),
+        h: n(box['h']),
+      ));
+      issues.add(FindingIssue(asStr(m['label']), asStr(m['severity'])));
+    }
+    final finding = Finding(
+      type: id,
+      text: asStr(res['message']),
+      confidence: nz(res['confidence']) ?? 'LOW',
+      status: nz(res['status']) ?? 'UNCLEAR',
+      quality: nz(res['quality']) ?? 'GOOD',
+      issues: issues,
+      odometerKm: asInt(res['odometerKm']),
+    );
+    setState(() {
+      _done[id] = finding;
+      _fresh[id] = _Fresh(bytes: bytes, aspect: aspect, marks: marks, finding: finding);
+      if (r['condition'] is Map) _condition = Condition.fromJson(asMap(r['condition']));
+      _busy = null;
+    });
+    widget.onChanged?.call();
+    if (mounted) _showResult(id, title);
   }
 
   void _showResult(String id, String title) {
@@ -224,7 +295,7 @@ class _PhotosTabState extends State<PhotosTab> with AutomaticKeepAliveClientMixi
                       Text('Odometer read by the AI: ${groupDigits(f.odometerKm!)} km', style: TextStyle(color: p.muted, fontWeight: FontWeight.w600)),
                     ],
                     const SizedBox(height: 10),
-                    Text('The AI can only see what is in the photo. The photo was not saved.', style: TextStyle(color: p.muted, fontSize: 12)),
+                    Text('The AI can only see what is in the photo or the video frames. Nothing was saved except the result.', style: TextStyle(color: p.muted, fontSize: 12)),
                     const SizedBox(height: 14),
                     Row(
                       children: [
@@ -395,7 +466,7 @@ class _PhotosTabState extends State<PhotosTab> with AutomaticKeepAliveClientMixi
           children: [
             Text('Photo check', style: displayStyle(26, p.text, spacing: -0.8)),
             const SizedBox(height: 4),
-            Text('$_count of $kMaxPhotos photos. For each photo the AI tells you if it is clear, or how to take it again.', style: TextStyle(color: p.muted, fontWeight: FontWeight.w600)),
+            Text('$_count of $kMaxPhotos photos and videos. For each one the AI tells you if it is clear, or how to take it again.', style: TextStyle(color: p.muted, fontWeight: FontWeight.w600)),
             const SizedBox(height: 14),
             ChunkyCard(
               color: tint(p.green, p.surface, 26),
@@ -405,7 +476,7 @@ class _PhotosTabState extends State<PhotosTab> with AutomaticKeepAliveClientMixi
                   Icon(Icons.lock_rounded, color: p.green),
                   const SizedBox(width: 10),
                   const Expanded(
-                    child: Text('Photograph only the car. Never papers, ID cards or people. Photos are checked and then discarded: only the result is saved.'),
+                    child: Text('Photograph or film only the car. Never papers, ID cards or people. Photos and videos are checked and then discarded: only the result is saved.'),
                   ),
                 ],
               ),

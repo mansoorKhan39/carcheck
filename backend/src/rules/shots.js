@@ -113,6 +113,30 @@ const SHOTS = [
     "guide": "Crouch and photograph under the front bumper and engine area. Look for wet patches, rust and damage."
   },
   {
+    "id": "video_walkaround",
+    "section": "Short videos",
+    "title": "Walk-around video",
+    "family": "video",
+    "video": true,
+    "guide": "Walk slowly around the whole car in 20 to 30 seconds. Keep the car in the frame and hold the phone steady."
+  },
+  {
+    "id": "video_coldstart",
+    "section": "Short videos",
+    "title": "Cold start video",
+    "family": "video",
+    "video": true,
+    "guide": "Film with the bonnet open: start the engine when it is cold. Show the engine and, if you can, the exhaust at the back."
+  },
+  {
+    "id": "video_dashboard",
+    "section": "Short videos",
+    "title": "Dashboard video",
+    "family": "video",
+    "video": true,
+    "guide": "Switch the ignition on and film the whole dashboard and the odometer for about 10 seconds."
+  },
+  {
     "id": "plate",
     "section": "Boot and underneath",
     "title": "Chassis number plate (optional)",

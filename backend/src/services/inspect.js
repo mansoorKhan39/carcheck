@@ -23,8 +23,11 @@ const MAX_ISSUES = 8;
 const inspectError = (code, status = 422) => Object.assign(new Error(code), { code, status });
 const up = (v, allowed, fallback) => (allowed.includes(String(v).toUpperCase()) ? String(v).toUpperCase() : fallback);
 
-function systemPrompt(shot) {
-  return `You help a used-car buyer in Pakistan check ONE photo of a car. The buyer was asked to take this photo: "${shot.title}". They were told: ${shot.guide}
+function systemPrompt(shot, frameCount = 1) {
+  const video = frameCount > 1
+    ? `\nThese ${frameCount} images are frames, in order, from ONE short video. Judge the whole clip. Sound is NOT analysed: never comment on noise. Only say what you can see. For a video, leave box_2d null.`
+    : '';
+  return `You help a used-car buyer in Pakistan check ONE photo of a car. The buyer was asked to take this photo: "${shot.title}". They were told: ${shot.guide}${video}
 Reply with JSON only, in exactly this shape:
 {"isPersonalDocument": false,
  "part": "front|rear|left|right|engine|tyre|interior|dashboard|odometer|boot|underbody|plate|other",
@@ -56,13 +59,14 @@ function normalizeBox(raw) {
   return { x: xmin / 1000, y: ymin / 1000, w: (xmax - xmin) / 1000, h: (ymax - ymin) / 1000 };
 }
 
-async function inspectPhoto({ llm, fields, shot, imageBase64, mime }) {
+async function inspectPhoto({ llm, fields, shot, imageBase64, mime, frames }) {
   if (!llm || typeof llm.vision !== 'function') throw llmError('AI_NOT_CONFIGURED');
   const car = [fields && fields.year, fields && fields.make, fields && fields.model].filter(Boolean).join(' ');
+  const isVideo = shot.video === true;
   const res = await llm.vision({
-    system: systemPrompt(shot),
-    prompt: `The listing says: ${car || 'unknown car'}. Check this photo and return the JSON.`,
-    imageBase64, mime,
+    system: systemPrompt(shot, isVideo ? frames.length : 1),
+    prompt: `The listing says: ${car || 'unknown car'}. Check this ${isVideo ? 'video' : 'photo'} and return the JSON.`,
+    ...(isVideo ? { images: frames.map((f) => ({ imageBase64: f.image, mime: f.mime })) } : { imageBase64, mime }),
   });
   let out;
   try { out = extractJson(res && res.text); } catch (e) { throw inspectError('PHOTO_FAILED'); }
@@ -75,7 +79,7 @@ async function inspectPhoto({ llm, fields, shot, imageBase64, mime }) {
   let retakeReason = guardText(String(out.retakeReason || '')).text.slice(0, 240);
 
   // The wrong part was photographed: ask for a new photo.
-  if (shot.family !== 'any' && seenFamily !== 'other' && seenFamily !== shot.family) {
+  if (!isVideo && shot.family !== 'any' && seenFamily !== 'other' && seenFamily !== shot.family) {
     quality = 'RETAKE';
     retakeReason = `This looks like ${FAMILY_NAME[seenFamily] || 'something else'}, not "${shot.title.toLowerCase()}". ${shot.guide}`;
   }
@@ -91,7 +95,7 @@ async function inspectPhoto({ llm, fields, shot, imageBase64, mime }) {
       if (issues.length >= MAX_ISSUES) break;
       const label = ISSUE_LABELS.includes(String(d && d.label)) ? String(d.label) : 'other';
       const issue = { label, severity: up(d && d.severity, ['LOW', 'MEDIUM', 'HIGH'], 'LOW'), confidence: up(d && d.confidence, ['HIGH', 'MEDIUM', 'LOW'], 'LOW') };
-      const box = normalizeBox(d && d.box_2d);
+      const box = isVideo ? null : normalizeBox(d && d.box_2d); // boxes make no sense across the frames of a video
       if (box) issue.box = box;
       issues.push(issue);
     }

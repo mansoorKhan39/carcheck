@@ -62,3 +62,19 @@ test('extra photos accept any part', async () => {
   const r = await run({ isPersonalDocument: false, part: 'boot', quality: 'GOOD', message: 'Boot floor is clear.', issues: [] }, 'extra');
   assert.strictEqual(r.quality, 'GOOD');
 });
+
+test('video: several frames go to the AI in one call, no boxes are kept, a wrong or unclear clip asks for a retake', async () => {
+  const frames = [1, 2, 3].map(() => ({ mime: 'image/jpeg', image: 'x'.repeat(200) }));
+  let seen;
+  const llm = { vision: async (req) => { seen = req; return { text: JSON.stringify({ isPersonalDocument: false, part: 'other', quality: 'GOOD', message: 'No smoke is visible in the frames.', confidence: 'medium', issues: [{ label: 'oil_leak', severity: 'LOW', box_2d: [100, 100, 300, 300] }] }) }; } };
+  const shot = SHOT_BY_ID.video_coldstart;
+  const r = await inspectPhoto({ llm, fields, shot, frames });
+  assert.strictEqual(seen.images.length, 3);
+  assert.match(seen.system, /Sound is NOT analysed/);
+  assert.strictEqual(r.quality, 'GOOD');
+  assert.strictEqual(r.issues[0].box, undefined);
+  assert.strictEqual(r.status, 'ISSUE');
+  const bad = await inspectPhoto({ llm: say({ isPersonalDocument: false, part: 'other', quality: 'RETAKE', retakeReason: 'The engine is not in the frames. Open the bonnet and film the engine.' }), fields, shot, frames });
+  assert.strictEqual(bad.quality, 'RETAKE');
+  await assert.rejects(inspectPhoto({ llm: say({ isPersonalDocument: true }), fields, shot, frames }), (e) => e.code === 'PERSONAL_DOCUMENT');
+});
