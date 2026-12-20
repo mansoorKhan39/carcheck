@@ -15,7 +15,7 @@ app.use(helmet());
 app.use(cors());
 const smallJson = express.json({ limit: '200kb' }); // NFR-12: size limits
 // photo uploads (base64) get their own, larger limit on that one route
-app.use((req, res, next) => (/\/reports\/[^/]+\/(photos|video|xray)$/.test(req.path) ? next() : smallJson(req, res, next)));
+app.use((req, res, next) => (/\/reports\/[^/]+\/inspect$/.test(req.path) ? next() : smallJson(req, res, next)));
 app.use(rateLimit({ windowMs: 60 * 1000, max: 120 })); // NFR-12: rate limiting
 
 // Works even without DB (useful to test the Vercel deploy first)

@@ -1,58 +1,38 @@
 import 'dart:convert';
+import 'dart:typed_data';
+import 'dart:ui' as ui;
 
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
-import 'package:video_thumbnail/video_thumbnail.dart';
 
 import '../api/api_client.dart';
+import '../data/shots.dart';
 import '../models/report.dart';
 import '../theme/app_theme.dart';
 import '../util/errors.dart';
+import '../util/format.dart';
 import '../widgets/chunky.dart';
 import '../widgets/common.dart';
-import 'xray_card.dart';
+import '../widgets/damage_overlay.dart';
 
-class _Slot {
-  const _Slot(this.type, this.title, this.hint, this.icon, {this.video = false});
+/// The last upload for one shot, kept on the phone so the AI's boxes can be drawn on the photo.
+class _Fresh {
+  _Fresh({required this.bytes, required this.aspect, required this.marks, required this.finding});
 
-  final bool video;
-  final String type; // must match the server's photo / video types
-  final String title;
-  final String hint;
-  final IconData icon;
+  final Uint8List bytes;
+  final double aspect;
+  final List<DamageMark> marks;
+  final Finding finding;
 }
 
-const List<_Slot> _slots = [
-  _Slot('exterior', 'Outside of the car', 'Stand back so the whole car fits. Front, side or back.', Icons.directions_car_filled_rounded),
-  _Slot('engine', 'Engine bay', 'Open the bonnet and show the whole engine area.', Icons.settings_rounded),
-  _Slot('tyres', 'Tyres', 'Close-up of one tyre: tread and side wall.', Icons.trip_origin_rounded),
-  _Slot('interior', 'Seats and steering', 'Driver seat, steering wheel and pedals.', Icons.event_seat_rounded),
-  _Slot('dashboard', 'Dashboard', 'Switch the ignition on so warning lights show.', Icons.speed_rounded),
-  _Slot('plate', 'Chassis / engine plate', 'Only the metal number plate. No papers.', Icons.tag_rounded),
-];
-
-const List<_Slot> _videoSlots = [
-  _Slot('video_walkaround', 'Walk-around video', 'Walk slowly around the car, 20-30 seconds. Show all four sides.', Icons.videocam_rounded, video: true),
-  _Slot('video_cold_start', 'Cold start video', 'Open the bonnet, start the engine from cold. Film the engine and the exhaust.', Icons.videocam_rounded, video: true),
-  _Slot('video_dashboard', 'Dashboard video', 'Switch the ignition on and film the dashboard and odometer.', Icons.videocam_rounded, video: true),
-];
-
-class _TooBig implements Exception {
-  const _TooBig();
-}
-
-class _BadVideo implements Exception {
-  const _BadVideo();
-}
-
-/// FR-40..46: guided photos. Each photo is sent, analysed and thrown away; only the short finding is kept.
+/// Guided photo check. The buyer takes the photos on the list. For every photo the AI says if it is the right,
+/// clear photo (or how to take it again) and what problems it can see. Photos are never stored.
 class PhotosTab extends StatefulWidget {
   const PhotosTab({super.key, required this.report, this.onChanged});
 
   final Report report;
-  final VoidCallback? onChanged; // lets the report screen reload, so the summary shows the new findings
+  final VoidCallback? onChanged; // lets the report screen reload, so the summary shows the new results
 
   @override
   State<PhotosTab> createState() => _PhotosTabState();
@@ -61,11 +41,15 @@ class PhotosTab extends StatefulWidget {
 class _PhotosTabState extends State<PhotosTab> with AutomaticKeepAliveClientMixin {
   final ImagePicker _picker = ImagePicker();
   late final Map<String, Finding> _done = {for (final f in widget.report.findings) f.type: f};
+  final Map<String, _Fresh> _fresh = {};
   final Map<String, String> _errors = {};
+  late Condition? _condition = widget.report.condition;
   String? _busy;
 
   @override
   bool get wantKeepAlive => true;
+
+  int get _count => _done.length;
 
   Future<ImageSource?> _askSource() {
     return showModalBottomSheet<ImageSource>(
@@ -82,12 +66,12 @@ class _PhotosTabState extends State<PhotosTab> with AutomaticKeepAliveClientMixi
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   ListTile(
-                    leading: Icon(Icons.photo_camera_rounded, color: p.accent),
+                    leading: Icon(Icons.photo_camera_rounded, color: p.text),
                     title: const Text('Take a photo', style: TextStyle(fontWeight: FontWeight.w700)),
                     onTap: () => Navigator.pop(ctx, ImageSource.camera),
                   ),
                   ListTile(
-                    leading: Icon(Icons.photo_library_rounded, color: p.accent),
+                    leading: Icon(Icons.photo_library_rounded, color: p.text),
                     title: const Text('Choose from gallery', style: TextStyle(fontWeight: FontWeight.w700)),
                     onTap: () => Navigator.pop(ctx, ImageSource.gallery),
                   ),
@@ -110,15 +94,20 @@ class _PhotosTabState extends State<PhotosTab> with AutomaticKeepAliveClientMixi
     return 'image/jpeg';
   }
 
-  Future<void> _pick(_Slot slot) async {
+  /// [shotId] is one of the guided shots, or "extra" for any other photo.
+  Future<void> _pick(String shotId, {String? title}) async {
     if (_busy != null) return;
-    if (slot.video) return _pickVideo(slot);
+    final replacing = shotId != 'extra' && _done.containsKey(shotId);
+    if (!replacing && _count >= kMaxPhotos) {
+      setState(() => _errors[shotId] = 'You can add up to $kMaxPhotos photos to one report.');
+      return;
+    }
     final source = await _askSource();
     if (source == null || !mounted) return;
     final api = context.read<ApiClient>();
     setState(() {
-      _busy = slot.type;
-      _errors.remove(slot.type);
+      _busy = shotId;
+      _errors.remove(shotId);
     });
     try {
       // the picker shrinks the photo, so it uploads fast on mobile data
@@ -127,148 +116,259 @@ class _PhotosTabState extends State<PhotosTab> with AutomaticKeepAliveClientMixi
         if (mounted) setState(() => _busy = null);
         return;
       }
-      final image = base64Encode(await file.readAsBytes());
-      if (image.length > 880000) throw const _TooBig();
-      final r = await api.post(
-        '/reports/${widget.report.id}/photos',
-        body: {'type': slot.type, 'mime': _mimeOf(file), 'image': image},
-        timeout: const Duration(seconds: 60),
-      );
-      if (!mounted) return;
-      setState(() {
-        _done[slot.type] = Finding.fromJson(asMap(r['finding']));
-        _busy = null;
-      });
-      widget.onChanged?.call();
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _busy = null;
-        _errors[slot.type] = e is _TooBig ? 'This photo is too big. Please use a smaller one.' : friendlyError(e);
-      });
-    }
-  }
-
-  /// Records or picks a short clip, takes a few key frames on the phone and sends only those frames.
-  Future<void> _pickVideo(_Slot slot) async {
-    if (kIsWeb) {
-      setState(() => _errors[slot.type] = 'Video check works in the phone app (APK). In Chrome, please use photos.');
-      return;
-    }
-    final source = await _askSource();
-    if (source == null || !mounted) return;
-    final api = context.read<ApiClient>();
-    setState(() {
-      _busy = slot.type;
-      _errors.remove(slot.type);
-    });
-    try {
-      final file = await _picker.pickVideo(source: source, maxDuration: const Duration(seconds: 30));
-      if (file == null) {
-        if (mounted) setState(() => _busy = null);
+      final bytes = await file.readAsBytes();
+      final image = base64Encode(bytes);
+      if (image.length > 880000) {
+        if (mounted) {
+          setState(() {
+            _busy = null;
+            _errors[shotId] = 'This photo is too big. Please use a smaller one.';
+          });
+        }
         return;
       }
-      final frames = <Map<String, String>>[];
-      for (final ms in const [1000, 5000, 10000, 16000]) {
-        final bytes = await VideoThumbnail.thumbnailData(
-          video: file.path,
-          imageFormat: ImageFormat.JPEG,
-          maxWidth: 960,
-          quality: 60,
-          timeMs: ms,
-        );
-        if (bytes == null || bytes.isEmpty) continue;
-        final image = base64Encode(bytes);
-        if (image.length > 440000) continue;
-        // a clip shorter than the time asked for repeats its last frame, so skip identical frames
-        if (frames.isNotEmpty && frames.last['image'] == image) continue;
-        frames.add({'mime': 'image/jpeg', 'image': image});
-      }
-      if (frames.length < 2) throw const _BadVideo();
+      final codec = await ui.instantiateImageCodec(bytes);
+      final frame = await codec.getNextFrame();
+      final aspect = frame.image.width / frame.image.height;
+      frame.image.dispose();
+      codec.dispose();
+
       final r = await api.post(
-        '/reports/${widget.report.id}/video',
-        body: {'type': slot.type, 'frames': frames},
+        '/reports/${widget.report.id}/inspect',
+        body: {'shot': shotId, 'mime': _mimeOf(file), 'image': image},
         timeout: const Duration(seconds: 90),
       );
       if (!mounted) return;
+      final res = asMap(r['result']);
+      final id = asStr(res['id']);
+      final marks = <DamageMark>[];
+      final issues = <FindingIssue>[];
+      final rawIssues = res['issues'];
+      for (final raw in (rawIssues is List ? rawIssues : const [])) {
+        final m = asMap(raw);
+        final box = asMap(m['box']);
+        double? n(dynamic v) => v is num ? v.toDouble().clamp(0.0, 1.0) : null;
+        marks.add(DamageMark(
+          label: asStr(m['label']),
+          severity: asStr(m['severity']),
+          confidence: asStr(m['confidence']),
+          x: n(box['x']),
+          y: n(box['y']),
+          w: n(box['w']),
+          h: n(box['h']),
+        ));
+        issues.add(FindingIssue(asStr(m['label']), asStr(m['severity'])));
+      }
+      final finding = Finding(
+        type: id,
+        text: asStr(res['message']),
+        confidence: nz(res['confidence']) ?? 'LOW',
+        status: nz(res['status']) ?? 'UNCLEAR',
+        quality: nz(res['quality']) ?? 'GOOD',
+        issues: issues,
+        odometerKm: asInt(res['odometerKm']),
+      );
       setState(() {
-        _done[slot.type] = Finding.fromJson(asMap(r['finding']));
+        _done[id] = finding;
+        _fresh[id] = _Fresh(bytes: bytes, aspect: aspect, marks: marks, finding: finding);
+        if (r['condition'] is Map) _condition = Condition.fromJson(asMap(r['condition']));
         _busy = null;
       });
       widget.onChanged?.call();
+      if (mounted) _showResult(id, title ?? 'Photo');
     } catch (e) {
       if (!mounted) return;
       setState(() {
         _busy = null;
-        _errors[slot.type] = e is _BadVideo ? 'We could not read that video. Please record 15 to 30 seconds and try again.' : friendlyError(e);
+        _errors[shotId] = friendlyError(e);
       });
     }
   }
 
-  Color _confidenceColor(String c, Pal p) {
-    switch (c) {
-      case 'HIGH':
-        return p.green;
-      case 'MEDIUM':
-        return p.orange;
-      default:
-        return p.muted;
-    }
+  void _showResult(String id, String title) {
+    final fresh = _fresh[id];
+    if (fresh == null) return;
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) {
+        final p = Pal.of(ctx);
+        final f = fresh.finding;
+        final retake = f.needsRetake;
+        final headline = retake ? 'Please take this photo again' : (f.issues.isEmpty ? 'This photo is clear' : 'Possible problems found');
+        final color = retake ? p.orange : (f.issues.isEmpty ? p.green : p.chili);
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: ChunkyCard(
+              padding: const EdgeInsets.all(18),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: TextStyle(color: p.muted, fontWeight: FontWeight.w700, fontSize: 13)),
+                    const SizedBox(height: 4),
+                    Text(headline, style: displayStyle(22, color, spacing: -0.4)),
+                    const SizedBox(height: 12),
+                    DamageOverlay(bytes: fresh.bytes, aspect: fresh.aspect, marks: fresh.marks),
+                    const SizedBox(height: 12),
+                    Text(f.text, style: const TextStyle(fontWeight: FontWeight.w600, height: 1.4)),
+                    if (!retake && f.issues.isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      for (var i = 0; i < f.issues.length; i++) _issueRow(i, f.issues[i]),
+                    ],
+                    if (f.odometerKm != null) ...[
+                      const SizedBox(height: 8),
+                      Text('Odometer read by the AI: ${groupDigits(f.odometerKm!)} km', style: TextStyle(color: p.muted, fontWeight: FontWeight.w600)),
+                    ],
+                    const SizedBox(height: 10),
+                    Text('The AI can only see what is in the photo. The photo was not saved.', style: TextStyle(color: p.muted, fontSize: 12)),
+                    const SizedBox(height: 14),
+                    Row(
+                      children: [
+                        if (retake) ...[
+                          Expanded(
+                            child: ChunkyButton(
+                              label: 'Take it again',
+                              icon: Icons.refresh_rounded,
+                              compact: true,
+                              onPressed: () {
+                                Navigator.pop(ctx);
+                                _pick(id.startsWith('extra_') ? 'extra' : id, title: title);
+                              },
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                        ],
+                        Expanded(
+                          child: ChunkyButton(
+                            label: retake ? 'Later' : 'Done',
+                            compact: true,
+                            color: p.surface,
+                            textColor: p.text,
+                            onPressed: () => Navigator.pop(ctx),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
   }
 
-  Widget _slotCard(_Slot s, Pal p) {
-    final f = _done[s.type];
-    final err = _errors[s.type];
-    final busy = _busy == s.type;
+  Widget _issueRow(int i, FindingIssue issue) {
+    final c = severityColor(issue.severity);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(
+        children: [
+          Container(
+            width: 24,
+            height: 24,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(shape: BoxShape.circle, color: c),
+            child: Text('${i + 1}', style: const TextStyle(color: Color(0xFF0B0B0C), fontWeight: FontWeight.w800, fontSize: 12)),
+          ),
+          const SizedBox(width: 10),
+          Expanded(child: Text(kIssueNames[issue.label] ?? 'Something unusual', style: const TextStyle(fontWeight: FontWeight.w700))),
+          LabelChip(issue.severity.toLowerCase(), color: c),
+        ],
+      ),
+    );
+  }
+
+  // ---------------------------------------------------------------- cards
+
+  Widget _conditionCard(Pal p) {
+    final c = _condition;
+    if (c == null || !c.hasPrice) {
+      return ChunkyCard(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text("Price for this car's condition", style: displayStyle(18, p.text, spacing: -0.3)),
+            const SizedBox(height: 6),
+            Text(
+              c?.message ?? "Take the photos below. When enough of them are clear, you will see a price range for this car's condition here.",
+              style: TextStyle(color: p.muted, fontWeight: FontWeight.w600, height: 1.4),
+            ),
+          ],
+        ),
+      );
+    }
     return ChunkyCard(
-      onTap: _busy == null ? () => _pick(s) : null,
+      glow: c.priceVerdict == 'ABOVE' ? p.orange : p.green,
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text("Price for this car's condition", style: displayStyle(18, p.text, spacing: -0.3)),
+          const SizedBox(height: 4),
+          Text(c.gradeText ?? '', style: TextStyle(color: p.muted, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 10),
+          Text('${lakh(c.bandLow!)} to ${lakh(c.bandHigh!)}', style: displayStyle(30, p.text, spacing: -0.8)),
+          Text('${pkr(c.bandLow!)} to ${pkr(c.bandHigh!)}', style: TextStyle(color: p.muted, fontWeight: FontWeight.w600)),
+          const SizedBox(height: 10),
+          Text(c.message ?? '', style: const TextStyle(fontWeight: FontWeight.w600, height: 1.4)),
+          const SizedBox(height: 8),
+          Text('A rule of thumb from your photos, not a repair quote. More clear photos make it more reliable.', style: TextStyle(color: p.muted, fontSize: 12, height: 1.35)),
+        ],
+      ),
+    );
+  }
+
+  Widget _stateIcon(Finding? f, Pal p) {
+    if (f == null) return Icon(Icons.photo_camera_outlined, color: p.muted);
+    if (f.needsRetake) return Icon(Icons.refresh_rounded, color: p.orange);
+    if (f.issues.isNotEmpty) return Icon(Icons.error_outline_rounded, color: p.chili);
+    return Icon(Icons.check_circle_rounded, color: p.green);
+  }
+
+  Widget _statusChip(Finding? f, Pal p) {
+    if (f == null) return LabelChip('Not taken', color: p.muted);
+    if (f.needsRetake) return LabelChip('Retake', color: p.orange);
+    if (f.issues.isNotEmpty) return LabelChip('${f.issues.length} problem${f.issues.length > 1 ? 's' : ''}', color: p.chili);
+    return LabelChip('Looks clear', color: p.green);
+  }
+
+  Widget _shotCard(String id, String title, String guide, Pal p, {bool tappable = true}) {
+    final f = _done[id];
+    final busy = _busy == id;
+    final err = _errors[id];
+    final retake = f != null && f.needsRetake;
+    return ChunkyCard(
+      onTap: tappable && _busy == null ? () => _pick(id, title: title) : null,
+      padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: tint(p.accent, p.surface, 40),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Icon(s.icon, color: p.accent),
-              ),
+              if (busy) const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2.5)) else _stateIcon(f, p),
               const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(s.title, style: displayStyle(16, p.text, spacing: 0)),
-                    const SizedBox(height: 2),
-                    Text(s.hint, style: TextStyle(color: p.muted, fontSize: 13)),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              if (busy)
-                const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5))
-              else if (f != null)
-                LabelChip('${f.confidence} confidence', color: _confidenceColor(f.confidence, p))
-              else
-                Icon(s.video ? Icons.video_call_rounded : Icons.add_a_photo_rounded, color: p.muted),
+              Expanded(child: Text(title, style: displayStyle(16, p.text, spacing: -0.2))),
+              _statusChip(f, p),
             ],
           ),
-          if (busy)
-            Padding(
-              padding: const EdgeInsets.only(top: 10),
-              child: Text(s.video ? 'Looking at your video...' : 'Looking at your photo...', style: TextStyle(color: p.muted)),
-            ),
-          if (f != null && !busy) ...[
-            const SizedBox(height: 12),
-            Text(f.text),
-            const SizedBox(height: 6),
-            Text(s.video ? 'Tap to record again. The video itself was not saved.' : 'Tap to retake. The photo itself was not saved.', style: TextStyle(color: p.muted, fontSize: 12)),
+          const SizedBox(height: 8),
+          if (f == null)
+            Text(guide, style: TextStyle(color: p.muted, fontWeight: FontWeight.w600, fontSize: 13, height: 1.35))
+          else
+            Text(f.text, style: TextStyle(color: retake ? p.orange : p.text, fontWeight: FontWeight.w600, fontSize: 13, height: 1.35)),
+          if (busy) ...[
+            const SizedBox(height: 8),
+            Text('Checking your photo...', style: TextStyle(color: p.muted, fontWeight: FontWeight.w600)),
           ],
           if (err != null && !busy) ...[
-            const SizedBox(height: 10),
+            const SizedBox(height: 8),
             Text(err, style: TextStyle(color: p.chili, fontWeight: FontWeight.w700)),
           ],
         ],
@@ -281,6 +381,11 @@ class _PhotosTabState extends State<PhotosTab> with AutomaticKeepAliveClientMixi
     super.build(context);
     final p = Pal.of(context);
     final pad = hPad(context);
+    final sections = <String>[];
+    for (final s in kShots) {
+      if (!sections.contains(s.section)) sections.add(s.section);
+    }
+    final extras = _done.keys.where((k) => k.startsWith('extra_')).toList();
     return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(pad, 8, pad, 40),
       child: ResponsiveBody(
@@ -288,42 +393,50 @@ class _PhotosTabState extends State<PhotosTab> with AutomaticKeepAliveClientMixi
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            XrayCard(reportId: widget.report.id, onDone: widget.onChanged),
-            const SizedBox(height: 22),
-            Text('${_slots.where((x) => _done.containsKey(x.type)).length} of ${_slots.length} photos checked', style: displayStyle(22, p.text)),
+            Text('Photo check', style: displayStyle(26, p.text, spacing: -0.8)),
             const SizedBox(height: 4),
-            Text(
-              'Take these at the car. Each photo gets a short finding with a confidence level.',
-              style: TextStyle(color: p.muted),
-            ),
+            Text('$_count of $kMaxPhotos photos. For each photo the AI tells you if it is clear, or how to take it again.', style: TextStyle(color: p.muted, fontWeight: FontWeight.w600)),
             const SizedBox(height: 14),
             ChunkyCard(
-              color: tint(p.green, p.surface, 40),
+              color: tint(p.green, p.surface, 26),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Icon(Icons.lock_rounded, color: p.green),
                   const SizedBox(width: 10),
                   const Expanded(
-                    child: Text(
-                      'Never photograph or film papers, ID cards or people. Photos and videos are analysed and then discarded: only the text result is saved.',
-                    ),
+                    child: Text('Photograph only the car. Never papers, ID cards or people. Photos are checked and then discarded: only the result is saved.'),
                   ),
                 ],
               ),
             ),
             const SizedBox(height: 14),
-            for (final s in _slots) ...[_slotCard(s, p), const SizedBox(height: 12)],
-            const SizedBox(height: 8),
-            Text('Short videos', style: displayStyle(22, p.text)),
-            const SizedBox(height: 4),
-            Text(
-              'Up to 30 seconds. We look at a few frames from the clip. Sound is not analysed yet.',
-              style: TextStyle(color: p.muted),
+            _conditionCard(p),
+            for (final section in sections) ...[
+              SectionTitle(section),
+              for (final s in kShots.where((x) => x.section == section)) ...[
+                _shotCard(s.id, s.title, s.guide, p),
+                const SizedBox(height: 12),
+              ],
+            ],
+            SectionTitle('Extra photos (${extras.length})'),
+            for (final id in extras) ...[
+              _shotCard(id, 'Extra photo', '', p, tappable: false),
+              const SizedBox(height: 12),
+            ],
+            if (_errors['extra'] != null) ...[
+              Text(_errors['extra']!, style: TextStyle(color: p.chili, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 10),
+            ],
+            ChunkyButton(
+              label: _busy == 'extra' ? 'Checking...' : 'Add another photo',
+              icon: Icons.add_a_photo_rounded,
+              compact: true,
+              color: p.surface,
+              textColor: p.text,
+              onPressed: (_busy != null || _count >= kMaxPhotos) ? null : () => _pick('extra', title: 'Extra photo'),
             ),
-            const SizedBox(height: 14),
-            for (final s in _videoSlots) ...[_slotCard(s, p), const SizedBox(height: 12)],
-            const SizedBox(height: 4),
+            const SizedBox(height: 18),
             const DisclaimerBanner(),
           ],
         ),

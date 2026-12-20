@@ -6,13 +6,6 @@ module.exports = {
   async run(ctx) {
     const items = [];
     for (const g of generic) for (const item of g.items) items.push({ item, group: g.group, done: false });
-    if (ctx.fields.ncp === true) {
-      for (const item of [
-        "Ask for the car's registration or profiling record and check that the chassis and engine numbers match the car",
-        'Ask the seller where the car can be driven and how it can be sold or transferred later',
-        'Compare the price with other NCP cars in Swat and Malakand (our price data covers registered cars)',
-      ]) items.push({ item, group: 'NCP car', done: false });
-    }
     const kb = await ctx.services.knowledge.forModel(ctx.fields.make, ctx.fields.model);
     let modelSpecific = 0;
     if (kb) {

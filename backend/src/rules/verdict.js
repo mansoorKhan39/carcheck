@@ -10,8 +10,7 @@ function assertInputs(price, range) {
 }
 
 // FR-21: verdict by PURE rules (no AI). Same input always gives the same output.
-// ncp: the price range comes from registered cars; NCP cars normally sell for less, so a low price is not a sign of trouble.
-function decideVerdict({ price, range, anomaly, ncp = false }) {
+function decideVerdict({ price, range, anomaly }) {
   assertInputs(price, range);
   const a = anomaly || {};
   const ratio =
@@ -20,10 +19,10 @@ function decideVerdict({ price, range, anomaly, ncp = false }) {
       : price / ((range.low + range.high) / 2) - 1;
   const hasReasons = Array.isArray(a.reasonCodes) && a.reasonCodes.length > 0;
 
-  if (!ncp && ratio <= -K.PRICE_FAR_BELOW) return 'SUSPICIOUS';
+  if (ratio <= -K.PRICE_FAR_BELOW) return 'SUSPICIOUS';
   if (a.isAnomaly === true && hasReasons) return 'SUSPICIOUS';
   if (price > range.high * (1 + K.OVERPRICED_MARGIN)) return 'OVERPRICED';
-  if (price < range.low) return ncp ? 'FAIR' : 'GOOD_DEAL';
+  if (price < range.low) return 'GOOD_DEAL';
   return 'FAIR';
 }
 

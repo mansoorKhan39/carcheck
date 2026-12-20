@@ -5,6 +5,7 @@ const AgentTrace = require('../models/AgentTrace');
 const Feedback = require('../models/Feedback');
 const { runPipeline } = require('../services/reportPipeline');
 const { deleteReportData } = require('../services/cleanup');
+const { buildOwnerPoints } = require('../rules/ownerPoints');
 
 const optionalText = z.string().trim().max(60).optional();
 const createSchema = z.object({
@@ -15,12 +16,18 @@ const createSchema = z.object({
   price: z.number().int().positive().max(100_000_000),
   city: optionalText, fuel: optionalText, transmission: optionalText,
   engineCc: z.number().int().min(600).max(6000).optional(),
-  ncp: z.boolean().optional(), // seller says the car is NCP (non-customs-paid)
 });
 
 const dto = (r) => {
   const o = r.toObject ? r.toObject() : r;
   delete o.userId; delete o.__v;
+  return o;
+};
+
+// The detail view also carries the plain-English points for talking to the owner.
+const fullDto = (r) => {
+  const o = dto(r);
+  o.ownerPoints = buildOwnerPoints(o);
   return o;
 };
 
@@ -38,7 +45,7 @@ exports.create = async (req, res) => {
   try {
     report = await Report.create({ userId: req.user._id, status: 'PROCESSING', fields });
     await runPipeline(report);
-    res.status(201).json(dto(report));
+    res.status(201).json(fullDto(report));
   } catch (e) {
     if (report) await Report.updateOne({ _id: report._id }, { status: 'FAILED', errorCode: e.code || 'SERVER_ERROR' });
     throw e;
@@ -55,7 +62,7 @@ exports.list = async (req, res) => {
 exports.get = async (req, res) => {
   const r = await loadOwned(req);
   if (!r) return res.status(404).json({ error: 'NOT_FOUND' });
-  res.json(dto(r));
+  res.json(fullDto(r));
 };
 
 exports.trace = async (req, res) => {

@@ -50,7 +50,6 @@ class _NewCheckScreenState extends State<NewCheckScreen> {
   final _cc = TextEditingController();
   String? _fuel;
   String? _transmission;
-  bool _ncp = false;
   bool _busy = false;
   bool _parsing = false;
   bool _pasteOpen = false;
@@ -137,7 +136,6 @@ class _NewCheckScreenState extends State<NewCheckScreen> {
     if (_city.text.trim().isNotEmpty) body['city'] = _city.text.trim();
     if (_fuel != null) body['fuel'] = _fuel;
     if (_transmission != null) body['transmission'] = _transmission;
-    if (_ncp) body['ncp'] = true;
     final cc = _toInt(_cc.text);
     if (cc > 0) body['engineCc'] = cc;
 
@@ -355,17 +353,6 @@ class _NewCheckScreenState extends State<NewCheckScreen> {
                           const SizedBox(height: 18),
                           _chips('Transmission', _transmissions, _transmission, (v) => _transmission = v),
                           const SizedBox(height: 18),
-                          SwitchListTile(
-                            contentPadding: EdgeInsets.zero,
-                            value: _ncp,
-                            onChanged: (v) => setState(() => _ncp = v),
-                            title: const Text('NCP car (non-customs-paid)', style: TextStyle(fontWeight: FontWeight.w700)),
-                            subtitle: Text(
-                              'Common in Swat and Malakand Division. NCP cars sell for less, so the price check treats a lower price as normal.',
-                              style: TextStyle(color: p.muted, fontSize: 12, height: 1.35),
-                            ),
-                          ),
-                          const SizedBox(height: 10),
                           FieldGrid(
                             minItemWidth: 230,
                             children: [

@@ -31,7 +31,6 @@ class CarFields {
     this.fuel,
     this.transmission,
     this.engineCc,
-    this.ncp = false,
   });
 
   final String make;
@@ -43,7 +42,6 @@ class CarFields {
   final String? fuel;
   final String? transmission;
   final int? engineCc;
-  final bool ncp; // the seller says the car is NCP (non-customs-paid)
 
   factory CarFields.fromJson(Map<String, dynamic> j) => CarFields(
         make: asStr(j['make']),
@@ -55,7 +53,6 @@ class CarFields {
         fuel: nz(j['fuel']),
         transmission: nz(j['transmission']),
         engineCc: asInt(j['engineCc']),
-        ncp: j['ncp'] == true,
       );
 }
 
@@ -105,21 +102,73 @@ class ChecklistItem {
       );
 }
 
-/// One short result of a photo check (the photo itself is never stored).
-class Finding {
-  Finding({required this.type, required this.text, required this.confidence, this.status = 'UNCLEAR'});
+/// One problem seen in a photo.
+class FindingIssue {
+  const FindingIssue(this.label, this.severity);
 
-  final String type;
+  final String label;
+  final String severity; // LOW | MEDIUM | HIGH
+
+  factory FindingIssue.fromJson(Map<String, dynamic> j) => FindingIssue(asStr(j['label']), nz(j['severity']) ?? 'LOW');
+}
+
+/// The saved result of one photo (the photo itself is never stored).
+class Finding {
+  Finding({
+    required this.type,
+    required this.text,
+    required this.confidence,
+    this.status = 'UNCLEAR',
+    this.quality = 'GOOD',
+    this.issues = const [],
+    this.odometerKm,
+  });
+
+  final String type; // the shot id, for example "engine", or "extra_..."
   final String text;
   final String confidence; // HIGH | MEDIUM | LOW
   final String status; // OK (nothing visible) | ISSUE | UNCLEAR
+  final String quality; // GOOD | RETAKE
+  final List<FindingIssue> issues;
+  final int? odometerKm;
+
+  bool get needsRetake => quality == 'RETAKE';
 
   factory Finding.fromJson(Map<String, dynamic> j) => Finding(
         type: asStr(j['type']),
         text: asStr(j['text']),
         confidence: nz(j['confidence']) ?? 'LOW',
         status: nz(j['status']) ?? 'UNCLEAR',
+        quality: nz(j['quality']) ?? 'GOOD',
+        issues: asList(j['issues'], FindingIssue.fromJson),
+        odometerKm: asInt(j['odometerKm']),
       );
+}
+
+/// The price for the condition of this car, worked out from the photos.
+class Condition {
+  Condition({required this.grade, this.gradeText, this.message, this.bandLow, this.bandHigh, this.priceVerdict});
+
+  final String grade; // A | B | C | D | NOT_ENOUGH
+  final String? gradeText;
+  final String? message;
+  final int? bandLow;
+  final int? bandHigh;
+  final String? priceVerdict; // BELOW | WITHIN | ABOVE
+
+  bool get hasPrice => bandLow != null && bandHigh != null;
+
+  factory Condition.fromJson(Map<String, dynamic> j) {
+    final band = asMap(j['band']);
+    return Condition(
+      grade: nz(j['grade']) ?? 'NOT_ENOUGH',
+      gradeText: nz(j['gradeText']),
+      message: nz(j['message']),
+      bandLow: asInt(band['low']),
+      bandHigh: asInt(band['high']),
+      priceVerdict: nz(j['priceVerdict']),
+    );
+  }
 }
 
 /// One report. The list endpoint returns only part of it (no flags, checklist...), the detail endpoint all of it.
@@ -139,9 +188,9 @@ class Report {
     required this.comparables,
     required this.checklist,
     required this.sellerQuestions,
-    this.draftEn,
-    this.draftRomanUrdu,
-    this.draftRomanPashto,
+    this.ownerAsk = const [],
+    this.ownerPrice = const [],
+    this.condition,
     this.negTarget,
     this.negWalkAway,
     this.negNote,
@@ -164,9 +213,9 @@ class Report {
   final List<Comparable> comparables;
   final List<ChecklistItem> checklist;
   final List<String> sellerQuestions;
-  final String? draftEn;
-  final String? draftRomanUrdu;
-  final String? draftRomanPashto;
+  final List<String> ownerAsk; // what to ask the owner
+  final List<String> ownerPrice; // what to say about the price
+  final Condition? condition;
   final int? negTarget;
   final int? negWalkAway;
   final String? negNote;
@@ -178,7 +227,8 @@ class Report {
 
   factory Report.fromJson(Map<String, dynamic> j) {
     final range = asMap(j['priceRange']);
-    final drafts = asMap(j['drafts']);
+    final points = asMap(j['ownerPoints']);
+    List<String> strings(dynamic v) => v is List ? v.map((e) => e.toString()).toList() : <String>[];
     final neg = asMap(j['negotiation']);
     final info = asMap(j['modelInfo']);
     final questions = j['sellerQuestions'];
@@ -197,9 +247,9 @@ class Report {
       comparables: asList(j['comparables'], Comparable.fromJson),
       checklist: asList(j['checklist'], ChecklistItem.fromJson),
       sellerQuestions: questions is List ? questions.map((e) => e.toString()).toList() : <String>[],
-      draftEn: nz(drafts['en']),
-      draftRomanUrdu: nz(drafts['romanUrdu']),
-      draftRomanPashto: nz(drafts['romanPashto']),
+      ownerAsk: strings(points['ask']),
+      ownerPrice: strings(points['price']),
+      condition: j['condition'] is Map ? Condition.fromJson(asMap(j['condition'])) : null,
       negTarget: asInt(neg['target']),
       negWalkAway: asInt(neg['walkAway']),
       negNote: nz(neg['note']),

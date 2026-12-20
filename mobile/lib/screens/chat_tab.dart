@@ -21,7 +21,7 @@ const List<String> _suggestions = [
   'Is this price fair?',
   'What should I ask the seller?',
   'What should I check first?',
-  'Roman Urdu mein khulasa do',
+  'Which photos should I retake?',
 ];
 
 /// FR-50 / FR-51: chat about ONE report. The server answers only from the report data.

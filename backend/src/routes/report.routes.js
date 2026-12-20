@@ -8,7 +8,7 @@ const express = require('express');
 
 const chatLimiter = rateLimit({ windowMs: 60 * 1000, max: 20, keyGenerator: (req) => String(req.user._id) });
 
-const photoLimiter = rateLimit({ windowMs: 60 * 1000, max: 12, keyGenerator: (req) => String(req.user._id) });
+const photoLimiter = rateLimit({ windowMs: 60 * 1000, max: 24, keyGenerator: (req) => String(req.user._id) });
 
 const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 
@@ -21,9 +21,7 @@ router.post('/:id/feedback', wrap(c.feedback));
 router.patch('/:id/checklist', wrap(c.tick));
 router.get('/:id/chat', wrap(chat.history));
 router.post('/:id/chat', chatLimiter, wrap(chat.send));
-router.post('/:id/xray', express.json({ limit: '1200kb' }), photoLimiter, wrap(photo.xray));
-router.post('/:id/video', express.json({ limit: '3mb' }), photoLimiter, wrap(photo.addVideo));
-router.post('/:id/photos', express.json({ limit: '1200kb' }), photoLimiter, wrap(photo.add));
+router.post('/:id/inspect', express.json({ limit: '1200kb' }), photoLimiter, wrap(photo.inspect));
 router.delete('/:id', wrap(c.remove));
 
 module.exports = router;

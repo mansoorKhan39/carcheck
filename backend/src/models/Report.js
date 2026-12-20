@@ -20,7 +20,7 @@ const reportSchema = new mongoose.Schema(
     errorCode: String,
     fields: {
       make: String, model: String, year: Number, mileage: Number, city: String,
-      fuel: String, transmission: String, engineCc: Number, price: Number, ncp: Boolean,
+      fuel: String, transmission: String, engineCc: Number, price: Number,
     },
     verdict: { type: String, enum: ['GOOD_DEAL', 'FAIR', 'OVERPRICED', 'SUSPICIOUS'] },
     priceRange: { low: Number, mid: Number, high: Number },
@@ -34,7 +34,11 @@ const reportSchema = new mongoose.Schema(
     sellerQuestions: [String],
     drafts: { en: String, romanUrdu: String, romanPashto: String },
     negotiation: { target: Number, walkAway: Number, flagDiscount: Number, note: String, script: String },
-    findings: [{ type: { type: String }, text: String, confidence: String, status: String }],
+    findings: [{
+      type: { type: String }, text: String, confidence: String, status: String, quality: String, odometerKm: Number,
+      issues: [{ label: String, severity: String, _id: false }],
+    }],
+    condition: mongoose.Schema.Types.Mixed, // price for the car's condition, computed from the photos
   },
   { timestamps: true }
 );

@@ -64,13 +64,6 @@ class SettingsTab extends StatelessWidget {
                   ],
                 ),
               ),
-              const SectionTitle('Language of seller messages'),
-              ChunkyToggle<String>(
-                values: const ['en', 'roman_urdu', 'roman_pashto'],
-                labels: const ['English', 'Roman Urdu', 'Roman Pashto'],
-                selected: auth.messageLanguage,
-                onChanged: auth.setLanguage,
-              ),
               const SectionTitle('About'),
               _NavRow(
                 icon: Icons.info_rounded,
@@ -330,7 +323,7 @@ class _PrivacyScreen extends StatelessWidget {
         ),
         _Section(
           'What we do not store',
-          'Photos, videos and personal documents. These features are not available yet. The listing text you paste to fill the form is not stored by us.',
+          'The photos you take. They are sent to the AI to be checked and then thrown away: only a short text result is saved. Personal documents are rejected. The listing text you paste to fill the form is not stored by us.',
         ),
         _Section(
           'AI services',

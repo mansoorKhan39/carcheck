@@ -33,6 +33,8 @@ String friendlyError(Object e) {
       return 'We could not read that listing. Please fill in the details by hand.';
     case 'REPORT_NOT_READY':
       return 'This report is not ready yet.';
+    case 'PHOTO_LIMIT':
+      return 'You can add up to 30 photos to one report.';
     case 'PERSONAL_DOCUMENT':
       return 'This looks like a personal document or a person. For your privacy it was not kept. Please photograph only the car.';
     case 'PHOTO_FAILED':

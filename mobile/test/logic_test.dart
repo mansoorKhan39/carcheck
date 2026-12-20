@@ -68,7 +68,7 @@ void main() {
         {'item': 'Oil leaks under the car', 'group': 'Engine and mechanical', 'done': true}
       ],
       'sellerQuestions': ['Has the car ever been in an accident?'],
-      'drafts': {'en': 'Hello', 'romanUrdu': 'Salam'},
+      'ownerPoints': {'ask': ['Has the car been repainted?'], 'price': ['Offer around PKR 3,000,000.']},
       'negotiation': {'target': null, 'walkAway': null, 'note': 'Verdict is SUSPICIOUS'},
       'modelInfo': {'trainedOn': '2026-12-05', 'agent': true},
     };
@@ -82,7 +82,26 @@ void main() {
       expect(r.negTarget, isNull);
       expect(r.negNote, 'Verdict is SUSPICIOUS');
       expect(r.agentUsed, isTrue);
-      expect(r.draftRomanUrdu, 'Salam');
+      expect(r.ownerAsk.single, 'Has the car been repainted?');
+      expect(r.ownerPrice.single, 'Offer around PKR 3,000,000.');
+      expect(r.condition, isNull);
+    });
+
+    test('photo results and the condition price parse', () {
+      final r = Report.fromJson({
+        '_id': 'x', 'status': 'DONE',
+        'fields': {'make': 'honda', 'model': 'civic', 'year': 2016, 'mileage': 1, 'price': 1},
+        'findings': [
+          {'type': 'engine', 'text': 'Retake', 'confidence': 'LOW', 'status': 'UNCLEAR', 'quality': 'RETAKE', 'issues': []},
+          {'type': 'front', 'text': 'Dent', 'confidence': 'HIGH', 'status': 'ISSUE', 'quality': 'GOOD', 'issues': [{'label': 'dent', 'severity': 'MEDIUM'}]},
+        ],
+        'condition': {'grade': 'C', 'gradeText': 'Fair, with several issues', 'band': {'low': 3500000, 'high': 4300000}, 'priceVerdict': 'ABOVE'},
+      });
+      expect(r.findings.first.needsRetake, isTrue);
+      expect(r.findings.last.issues.single.label, 'dent');
+      expect(r.condition!.hasPrice, isTrue);
+      expect(r.condition!.bandHigh, 4300000);
+      expect(Report.fromJson({'_id': 'y', 'status': 'DONE', 'fields': {'make': 'a', 'model': 'b', 'year': 1, 'mileage': 1, 'price': 1}, 'condition': {'grade': 'NOT_ENOUGH', 'message': 'Add photos'}}).condition!.hasPrice, isFalse);
     });
 
     test('a list-endpoint report (no details) still parses', () {
@@ -90,6 +109,7 @@ void main() {
       expect(r.flags, isEmpty);
       expect(r.checklist, isEmpty);
       expect(r.sellerQuestions, isEmpty);
+      expect(r.ownerAsk, isEmpty);
       expect(r.verdict, isNull);
     });
   });

@@ -13,19 +13,19 @@ const GOOD_DRAFTS = JSON.stringify({
   romanUrdu: 'Assalam o Alaikum, mujhe dilchaspi hai. 1. Kya accident hua? Main taqreeban PKR 3,200,000 de sakta hoon.',
 });
 
-test('AI picks tools in order, writes drafts and summary: everything passes the checks', async () => {
+test('AI picks tools in order and writes the summary: everything passes the checks', async () => {
   const llm = scriptedLLM([
     { toolCalls: [call('predict_fair_price')] },
     { toolCalls: [call('detect_anomalies'), call('find_comparables')] },
     { toolCalls: [call('compute_negotiation_target')] },
     { toolCalls: [call('generate_inspection_checklist'), call('draft_seller_message')] },
-    { text: GOOD_DRAFTS },                                    // consumed by draft_seller_message
     { text: 'Verdict is fair. The range is PKR 3,000,000 to PKR 3,400,000. Please get a mechanic to check the car.' },
   ]);
   const ctx = makeCtx({ llm });
   const { state } = await run(ctx);
   assert.strictEqual(state.verdict, 'FAIR');
-  assert.strictEqual(state.draftSource, 'ai');
+  assert.strictEqual(state.draftSource, 'template');
+  assert.deepStrictEqual(state.drafts, {}); // English bullet points are built from the report instead of AI-written messages
   assert.strictEqual(state.summarySource, 'llm');
   assert.match(state.summary, /^Verdict: Fair\./);
   assert.strictEqual(ctx.saved.length, 1);
@@ -133,7 +133,7 @@ test('summary: LOW confidence always says "unsure"; mechanic advice is always pr
 });
 
 // ---- SUSPICIOUS: no price advice ----
-test('SUSPICIOUS listing: verdict, no negotiation target, no offer in the drafts', async () => {
+test('SUSPICIOUS listing: verdict and no negotiation target', async () => {
   const ctx = makeCtx({
     llm: null, fields: { price: 1600000 },
     anomaly: { is_anomaly: true, anomaly_score: -0.2, price_ratio: -0.5, km_per_year: 7500,
@@ -142,7 +142,6 @@ test('SUSPICIOUS listing: verdict, no negotiation target, no offer in the drafts
   const { state } = await run(ctx);
   assert.strictEqual(state.verdict, 'SUSPICIOUS');
   assert.strictEqual(state.negotiation.target, null);
-  assert.doesNotMatch(state.drafts.en, /offer/);
   assert.ok(state.sellerQuestions.some((q) => /much lower/.test(q)));
   assert.match(state.summary, /SUSPICIOUS|verify/i);
 });

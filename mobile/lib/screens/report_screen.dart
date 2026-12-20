@@ -4,7 +4,6 @@ import 'package:provider/provider.dart';
 
 import '../api/api_client.dart';
 import '../models/report.dart';
-import '../state/auth_state.dart';
 import '../state/reports_state.dart';
 import '../theme/app_theme.dart';
 import '../util/errors.dart';
@@ -106,7 +105,7 @@ class _Tabs extends StatelessWidget {
   final Report report;
   final VoidCallback? onRefresh;
 
-  static const List<String> _labels = ['Summary', 'Red flags', 'Checklist', 'Photos', 'Seller', 'Chat', 'How we decided'];
+  static const List<String> _labels = ['Summary', 'Red flags', 'Checklist', 'Photos', 'Owner', 'Chat', 'How we decided'];
 
   @override
   Widget build(BuildContext context) {
@@ -327,37 +326,52 @@ class _SummaryTabState extends State<SummaryTab> {
     );
   }
 
-  Widget _ncpCard(BuildContext context) {
+  /// The price range for this car's condition (from the photos), or a prompt to add photos.
+  Widget _conditionCard(BuildContext context) {
     final p = Pal.of(context);
+    final c = widget.report.condition;
+    final tabs = DefaultTabController.maybeOf(context);
+    if (c == null || !c.hasPrice) {
+      return ChunkyCard(
+        padding: const EdgeInsets.all(20),
+        onTap: () => tabs?.animateTo(3),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text("Price for this car's condition", style: displayStyle(18, p.text, spacing: -0.3)),
+            const SizedBox(height: 6),
+            Text(
+              c?.message ?? "Add clear photos of the car and the AI will narrow the price to this car's condition.",
+              style: TextStyle(color: p.muted, fontWeight: FontWeight.w600, height: 1.4),
+            ),
+            const SizedBox(height: 12),
+            ChunkyButton(label: 'Add photos', icon: Icons.add_a_photo_rounded, compact: true, onPressed: () => tabs?.animateTo(3)),
+          ],
+        ),
+      );
+    }
+    final verdict = c.priceVerdict;
+    final color = verdict == 'ABOVE' ? p.orange : (verdict == 'BELOW' ? p.blue : p.green);
     return ChunkyCard(
-      color: tint(p.blue, p.surface, 22),
+      glow: color,
       padding: const EdgeInsets.all(20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Icon(Icons.info_outline_rounded, color: p.blue),
-              const SizedBox(width: 10),
-              Expanded(child: Text('NCP car (Malakand Division)', style: displayStyle(18, p.text, spacing: -0.2))),
-            ],
-          ),
+          Text("Price for this car's condition", style: displayStyle(18, p.text, spacing: -0.3)),
+          const SizedBox(height: 4),
+          Text(c.gradeText ?? '', style: TextStyle(color: p.muted, fontWeight: FontWeight.w700)),
           const SizedBox(height: 10),
-          for (final line in const [
-            'Our price estimate is for a registered car. NCP cars usually sell for less, so a lower asking price is normal.',
-            'NCP cars are normally used only inside Malakand Division. Think about resale before you buy.',
-            "Ask for the car's registration record and check that the chassis and engine numbers match.",
-          ])
-            Padding(
-              padding: const EdgeInsets.only(bottom: 6),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text('-  '),
-                  Expanded(child: Text(line, style: const TextStyle(fontWeight: FontWeight.w600, height: 1.35))),
-                ],
-              ),
-            ),
+          Text('${lakh(c.bandLow!)} to ${lakh(c.bandHigh!)}', style: displayStyle(32, p.text, spacing: -1)),
+          Text('${pkr(c.bandLow!)} to ${pkr(c.bandHigh!)}', style: TextStyle(color: p.muted, fontWeight: FontWeight.w600)),
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(color: tint(color, p.surface, 28), borderRadius: BorderRadius.circular(14)),
+            child: Text(c.message ?? '', style: const TextStyle(fontWeight: FontWeight.w700, height: 1.35)),
+          ),
+          const SizedBox(height: 8),
+          Text('A rule of thumb from the photos, not a repair quote.', style: TextStyle(color: p.muted, fontSize: 12)),
         ],
       ),
     );
@@ -369,30 +383,34 @@ class _SummaryTabState extends State<SummaryTab> {
     final r = widget.report;
     const names = ['Engine', 'Tyres', 'Body', 'Interior', 'Dashboard'];
     const types = [
-      ['engine'],
-      ['tyres'],
-      ['exterior', 'xray', 'video_walkaround'],
-      ['interior'],
-      ['dashboard', 'video_dashboard'],
+      ['engine', 'engine_oil'],
+      ['tyre_fl', 'tyre_fr', 'tyre_rl', 'tyre_rr'],
+      ['front', 'rear', 'left', 'right', 'boot', 'underbody'],
+      ['interior', 'rear_seats'],
+      ['dashboard', 'odometer'],
     ];
 
     String statusOf(List<String> ts) {
-      var seen = false;
-      var worst = 'OK';
+      var clear = false;
+      var retake = false;
       for (final f in r.findings) {
         if (!ts.contains(f.type)) continue;
-        seen = true;
-        if (f.status == 'ISSUE') return 'ISSUE';
-        if (f.status != 'OK') worst = 'UNCLEAR';
+        if (f.needsRetake) {
+          retake = true;
+          continue;
+        }
+        if (f.issues.isNotEmpty) return 'ISSUE';
+        clear = true;
       }
-      return seen ? worst : 'NONE';
+      if (clear) return 'OK';
+      return retake ? 'RETAKE' : 'NONE';
     }
 
     Color colorOf(String s) {
       switch (s) {
         case 'ISSUE':
           return p.chili;
-        case 'UNCLEAR':
+        case 'RETAKE':
           return p.orange;
         case 'OK':
           return p.green;
@@ -405,8 +423,8 @@ class _SummaryTabState extends State<SummaryTab> {
       switch (s) {
         case 'ISSUE':
           return 'Issue seen';
-        case 'UNCLEAR':
-          return 'Needs a mechanic';
+        case 'RETAKE':
+          return 'Retake photo';
         case 'OK':
           return 'Nothing visible';
         default:
@@ -415,7 +433,7 @@ class _SummaryTabState extends State<SummaryTab> {
     }
 
     final statuses = [for (final t in types) statusOf(t)];
-    final checked = statuses.where((s) => s != 'NONE').length;
+    final checked = statuses.where((s) => s == 'OK' || s == 'ISSUE').length;
     return ChunkyCard(
       padding: const EdgeInsets.all(20),
       onTap: () => DefaultTabController.maybeOf(context)?.animateTo(3),
@@ -520,8 +538,8 @@ class _SummaryTabState extends State<SummaryTab> {
             runSpacing: 10,
             children: [
               ChunkyButton(label: 'Inspection checklist', icon: Icons.checklist_rounded, compact: true, onPressed: () => go(2)),
-              ChunkyButton(label: 'Add photos or video', icon: Icons.add_a_photo_rounded, compact: true, color: p.surface, textColor: p.text, onPressed: () => go(3)),
-              ChunkyButton(label: 'Message the seller', icon: Icons.send_rounded, compact: true, color: p.surface, textColor: p.text, onPressed: () => go(4)),
+              ChunkyButton(label: 'Add photos', icon: Icons.add_a_photo_rounded, compact: true, color: p.surface, textColor: p.text, onPressed: () => go(3)),
+              ChunkyButton(label: 'Talk to the owner', icon: Icons.record_voice_over_rounded, compact: true, color: p.surface, textColor: p.text, onPressed: () => go(4)),
               ChunkyButton(label: 'Ask a question', icon: Icons.chat_bubble_rounded, compact: true, color: p.surface, textColor: p.text, onPressed: () => go(5)),
             ],
           ),
@@ -584,10 +602,8 @@ class _SummaryTabState extends State<SummaryTab> {
         ),
       ),
       const SizedBox(height: 16),
-      if (r.fields.ncp) ...[
-        _ncpCard(context),
-        const SizedBox(height: 16),
-      ],
+      _conditionCard(context),
+      const SizedBox(height: 16),
       _healthCard(context),
       const SizedBox(height: 16),
       ChunkyCard(
@@ -595,15 +611,12 @@ class _SummaryTabState extends State<SummaryTab> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (mid != null) ...[
-              _Label(r.fields.ncp ? 'Estimated price if registered' : 'Most likely price for this car'),
+              const _Label('Market price for this car, any condition'),
               const SizedBox(height: 4),
               Text(lakh(mid), style: displayStyle(42, p.text, spacing: 0)),
               Text(pkr(mid), style: TextStyle(color: p.muted, fontWeight: FontWeight.w600)),
               const SizedBox(height: 12),
-              if (r.fields.ncp)
-                Text('NCP cars usually sell for less than this estimate.', style: TextStyle(color: p.muted, fontWeight: FontWeight.w600))
-              else
-                _gapNote(context, r.fields.price, mid),
+              _gapNote(context, r.fields.price, mid),
               const SizedBox(height: 18),
               const _Label('Asking price'),
               const SizedBox(height: 2),
@@ -618,10 +631,10 @@ class _SummaryTabState extends State<SummaryTab> {
               const SizedBox(height: 18),
               PriceRangeBar(low: low, high: high, price: r.fields.price),
               const SizedBox(height: 8),
-              Text('Typical range: ${pkr(low)} to ${pkr(high)}', style: const TextStyle(fontWeight: FontWeight.w700)),
+              Text('Market range: ${pkr(low)} to ${pkr(high)}', style: const TextStyle(fontWeight: FontWeight.w700)),
               const SizedBox(height: 4),
               Text(
-                'About 8 in 10 similar cars are priced inside this range. Trim, condition and accident history can move a price by 10 to 20%.',
+                'About 8 in 10 similar cars are priced inside this range. It is wide because it covers cars in every condition. Add photos to narrow it.',
                 style: TextStyle(color: p.muted, fontSize: 13, height: 1.35),
               ),
             ],
@@ -935,124 +948,100 @@ class _ChecklistTabState extends State<ChecklistTab> {
   }
 }
 
-// ------------------------------------------------------------------- Seller
+// -------------------------------------------------------------------- Owner
 
-class SellerTab extends StatefulWidget {
+/// Plain English points: what to ask the owner and what to say about the price.
+class SellerTab extends StatelessWidget {
   const SellerTab({super.key, required this.report});
 
   final Report report;
 
-  @override
-  State<SellerTab> createState() => _SellerTabState();
-}
-
-class _SellerTabState extends State<SellerTab> {
-  late String _lang;
-
-  @override
-  void initState() {
-    super.initState();
-    _lang = context.read<AuthState>().messageLanguage;
-  }
-
-  void _copy(String text) {
+  void _copy(BuildContext context, String text) {
     Clipboard.setData(ClipboardData(text: text));
     ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Copied')));
+  }
+
+  Widget _numbered(BuildContext context, List<String> items) {
+    final p = Pal.of(context);
+    return Column(
+      children: [
+        for (var i = 0; i < items.length; i++)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 28,
+                  height: 28,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(color: p.accent, shape: BoxShape.circle),
+                  child: Text('${i + 1}', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12, color: p.onAccent)),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 3),
+                    child: Text(items[i], style: const TextStyle(fontWeight: FontWeight.w600, height: 1.4)),
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final p = Pal.of(context);
-    final r = widget.report;
-    final draft = _lang == 'en' ? r.draftEn : (_lang == 'roman_pashto' ? r.draftRomanPashto : r.draftRomanUrdu);
-    final questions = r.sellerQuestions;
+    final ask = report.ownerAsk.isNotEmpty ? report.ownerAsk : report.sellerQuestions;
+    final price = report.ownerPrice;
+    final all = [
+      'Questions for the owner:',
+      for (var i = 0; i < ask.length; i++) '${i + 1}. ${ask[i]}',
+      if (price.isNotEmpty) '',
+      if (price.isNotEmpty) 'About the price:',
+      for (final x in price) '- $x',
+    ].join('\n');
     return _Page(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Message for the seller', style: displayStyle(22, p.text)),
-          const SizedBox(height: 12),
-          ChunkyToggle<String>(
-            values: const ['en', 'roman_urdu', 'roman_pashto'],
-            labels: const ['English', 'Roman Urdu', 'Roman Pashto'],
-            selected: _lang,
-            onChanged: (v) => setState(() => _lang = v),
-          ),
-          const SizedBox(height: 16),
-          ChunkyCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SelectableText(
-                  draft ?? (_lang == 'roman_pashto' ? 'No Roman Pashto message was written for this report. Use English or Roman Urdu.' : 'No message was prepared for this report.'),
-                  style: const TextStyle(fontSize: 16, height: 1.45),
-                ),
-                if (draft != null) ...[
-                  const SizedBox(height: 14),
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: ChunkyButton(
-                      label: 'Copy',
-                      icon: Icons.content_copy_rounded,
-                      compact: true,
-                      onPressed: () => _copy(draft),
+          Text('What to say to the owner', style: displayStyle(26, p.text, spacing: -0.8)),
+          const SizedBox(height: 4),
+          Text('Points built from this report and your photos.', style: TextStyle(color: p.muted, fontWeight: FontWeight.w600)),
+          const SectionTitle('Ask the owner'),
+          _numbered(context, ask),
+          if (price.isNotEmpty) ...[
+            const SectionTitle('About the price'),
+            ChunkyCard(
+              padding: const EdgeInsets.all(18),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (final x in price)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text('-  ', style: TextStyle(fontWeight: FontWeight.w800)),
+                          Expanded(child: Text(x, style: const TextStyle(fontWeight: FontWeight.w600, height: 1.4))),
+                        ],
+                      ),
                     ),
-                  ),
                 ],
-              ],
-            ),
-          ),
-          const SizedBox(height: 12),
-          if (_lang == 'roman_pashto' && draft != null) ...[
-            Text(
-              'Roman Pashto is written by the AI. Please ask a Pashto speaker to check it before you send it.',
-              style: TextStyle(color: p.orange, fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 8),
-          ],
-          Text(
-            'Read and edit the message before you send it. Never pay an advance before you see the car and the papers.',
-            style: TextStyle(color: p.muted, fontWeight: FontWeight.w600),
-          ),
-          if (questions.isNotEmpty) ...[
-            const SectionTitle('Questions to ask the seller'),
-            for (var i = 0; i < questions.length; i++)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Container(
-                      width: 30,
-                      height: 30,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: p.accent,
-                        shape: BoxShape.circle,
-                        border: Border.all(color: p.border, width: 1),
-                      ),
-                      child: Text('${i + 1}', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: p.onAccent)),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Padding(
-                        padding: const EdgeInsets.only(top: 4),
-                        child: Text(questions[i], style: const TextStyle(fontWeight: FontWeight.w600, height: 1.35)),
-                      ),
-                    ),
-                  ],
-                ),
               ),
-            const SizedBox(height: 6),
-            ChunkyButton(
-              label: 'Copy all questions',
-              icon: Icons.content_copy_rounded,
-              compact: true,
-              color: p.surface,
-              textColor: p.text,
-              onPressed: () => _copy([for (var i = 0; i < questions.length; i++) '${i + 1}. ${questions[i]}'].join('\n')),
             ),
           ],
+          const SizedBox(height: 16),
+          ChunkyButton(
+            label: 'Copy all points',
+            icon: Icons.content_copy_rounded,
+            compact: true,
+            onPressed: () => _copy(context, all),
+          ),
         ],
       ),
     );
@@ -1067,7 +1056,7 @@ const Map<String, String> _stepNames = {
   'find_comparables': 'Looked for similar listings',
   'compute_negotiation_target': 'Worked out a negotiation target',
   'generate_inspection_checklist': 'Built the inspection checklist',
-  'draft_seller_message': 'Prepared seller questions and message',
+  'draft_seller_message': 'Prepared the questions to ask the owner',
   'write_summary': 'Wrote the summary',
   'save_report': 'Saved the report',
 };

@@ -3,80 +3,51 @@ const { z } = require('zod');
 const Report = require('../models/Report');
 const { getLLM } = require('../llm');
 const { llmError } = require('../llm/errors');
-const { analyzePhoto, analyzeFrames, PHOTO_TYPES, VIDEO_TYPES } = require('../services/photoCheck');
-const { analyzeXray } = require('../services/xray');
+const { inspectPhoto } = require('../services/inspect');
+const { SHOT_BY_ID, EXTRA_SHOT, MAX_PHOTOS } = require('../rules/shots');
+const { computeCondition } = require('../rules/condition');
 
 // ~900k base64 characters is about 650 KB of image. The app shrinks photos before sending.
 const bodySchema = z.object({
-  type: z.enum(Object.keys(PHOTO_TYPES)),
+  shot: z.string().min(1).max(30), // one of the guided shots, or "extra"
   mime: z.enum(['image/jpeg', 'image/png', 'image/webp']),
   image: z.string().min(100).max(900_000).regex(/^[A-Za-z0-9+/=]+$/),
 });
 
-// POST /reports/:id/photos  -> { finding }   (one finding per photo type; a new photo replaces the old finding)
-exports.add = async (req, res) => {
+const plain = (x) => (x && typeof x.toObject === 'function' ? x.toObject() : x);
+
+// POST /reports/:id/inspect -> { result, condition }
+// One photo in. The answer says if it is the right, clear photo (or how to retake it) and what problems are visible.
+// A new photo for the same shot replaces the old result. The photo itself is never stored.
+exports.inspect = async (req, res) => {
   if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ error: 'NOT_FOUND' });
   const r = await Report.findOne({ _id: req.params.id, userId: req.user._id }); // NFR-13
   if (!r) return res.status(404).json({ error: 'NOT_FOUND' });
   if (r.status !== 'DONE') return res.status(409).json({ error: 'REPORT_NOT_READY' });
 
-  const { type, mime, image } = bodySchema.parse(req.body);
+  const body = bodySchema.parse(req.body);
+  const isExtra = body.shot === 'extra';
+  const shot = isExtra ? EXTRA_SHOT : SHOT_BY_ID[body.shot];
+  if (!shot) return res.status(400).json({ error: 'VALIDATION_ERROR' });
+
+  const replacing = !isExtra && r.findings.some((f) => f.type === body.shot);
+  if (!replacing && r.findings.length >= MAX_PHOTOS) return res.status(409).json({ error: 'PHOTO_LIMIT' });
+
   const llm = getLLM();
   if (!llm) throw llmError('AI_NOT_CONFIGURED');
 
-  const finding = await analyzePhoto({ llm, fields: r.fields, type, imageBase64: image, mime });
-  r.findings = r.findings.filter((f) => f.type !== type);
-  r.findings.push(finding);
+  const result = await inspectPhoto({ llm, fields: r.fields, shot, imageBase64: body.image, mime: body.mime });
+  const id = isExtra ? `extra_${Date.now().toString(36)}` : body.shot;
+  const stored = {
+    type: id, text: result.message, confidence: result.confidence, status: result.status, quality: result.quality,
+    issues: result.issues.map((i) => ({ label: i.label, severity: i.severity })),
+  };
+  if (result.odometerKm) stored.odometerKm = result.odometerKm;
+  r.findings = r.findings.filter((f) => f.type !== id);
+  r.findings.push(stored);
+
+  r.condition = computeCondition({ findings: r.findings.map(plain), priceRange: plain(r.priceRange), price: r.fields.price });
+  r.markModified('condition');
   await r.save();
-  res.status(201).json({ finding });
-};
-
-const videoSchema = z.object({
-  type: z.enum(Object.keys(VIDEO_TYPES)),
-  frames: z.array(z.object({
-    mime: z.enum(['image/jpeg', 'image/png', 'image/webp']),
-    image: z.string().min(100).max(450_000).regex(/^[A-Za-z0-9+/=]+$/),
-  })).min(2).max(4),
-});
-
-// POST /reports/:id/video  -> { finding }   The phone sends 2-4 key frames of the clip, never the video.
-exports.addVideo = async (req, res) => {
-  if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ error: 'NOT_FOUND' });
-  const r = await Report.findOne({ _id: req.params.id, userId: req.user._id }); // NFR-13
-  if (!r) return res.status(404).json({ error: 'NOT_FOUND' });
-  if (r.status !== 'DONE') return res.status(409).json({ error: 'REPORT_NOT_READY' });
-
-  const { type, frames } = videoSchema.parse(req.body);
-  const llm = getLLM();
-  if (!llm) throw llmError('AI_NOT_CONFIGURED');
-
-  const finding = await analyzeFrames({ llm, fields: r.fields, type, frames });
-  r.findings = r.findings.filter((f) => f.type !== type);
-  r.findings.push(finding);
-  await r.save();
-  res.status(201).json({ finding });
-};
-
-const xraySchema = z.object({
-  mime: z.enum(['image/jpeg', 'image/png', 'image/webp']),
-  image: z.string().min(100).max(900_000).regex(/^[A-Za-z0-9+/=]+$/),
-});
-
-// POST /reports/:id/xray  -> { finding, detections }   Detections (boxes) go back to the app only; we keep just the text summary.
-exports.xray = async (req, res) => {
-  if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ error: 'NOT_FOUND' });
-  const r = await Report.findOne({ _id: req.params.id, userId: req.user._id }); // NFR-13
-  if (!r) return res.status(404).json({ error: 'NOT_FOUND' });
-  if (r.status !== 'DONE') return res.status(409).json({ error: 'REPORT_NOT_READY' });
-
-  const { mime, image } = xraySchema.parse(req.body);
-  const llm = getLLM();
-  if (!llm) throw llmError('AI_NOT_CONFIGURED');
-
-  const out = await analyzeXray({ llm, fields: r.fields, imageBase64: image, mime });
-  const finding = { type: 'xray', text: out.summary, confidence: out.confidence, status: out.status };
-  r.findings = r.findings.filter((f) => f.type !== 'xray');
-  r.findings.push(finding);
-  await r.save();
-  res.status(201).json({ finding, detections: out.detections });
+  res.status(201).json({ result: { ...result, id }, condition: r.condition });
 };
