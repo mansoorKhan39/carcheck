@@ -51,12 +51,13 @@ test('owner points: photo problems come first, prices are written in plain Engli
     flags: [], priceRange: range,
     findings: [{ type: 'left', quality: 'GOOD', issues: [{ label: 'paint_mismatch', severity: 'MEDIUM' }] }, { type: 'odometer', quality: 'GOOD', issues: [{ label: 'odometer_mismatch', severity: 'HIGH' }] }],
     condition: { grade: 'C', gradeText: 'Fair, with several issues', band: { low: 3500000, high: 4300000 }, priceVerdict: 'WITHIN' },
-    negotiation: { target: 3900000, walkAway: 4300000 },
+    negotiation: { target: 3900000, walkAway: 4300000, walkAwayReason: 'Because the car is cheap.' },
   });
   assert.match(p.ask[0] + p.ask[1], /repainted or replaced/);
   assert.ok(p.ask.some((q) => /odometer shows a different number/.test(q)));
   assert.ok(p.price.some((x) => /PKR 3,500,000 to PKR 4,300,000/.test(x)));
-  assert.ok(p.price.some((x) => /offer around PKR 3,900,000/.test(x)));
+  assert.ok(p.price.some((x) => /Start your offer at about PKR 3,900,000/.test(x)));
+  assert.ok(p.price.some((x) => /Do not pay more than PKR 4,300,000. Because the car is cheap\./.test(x)));
   assert.ok(p.price.some((x) => /own mechanic/.test(x)));
   assert.ok(p.ask.length <= 14);
 });

@@ -13,5 +13,5 @@ module.exports = {
     });
     return state.negotiation;
   },
-  summarize: (r) => (r.target ? `Target PKR ${fmt(r.target)}, walk away above PKR ${fmt(r.walkAway)}` : r.note),
+  summarize: (r) => (r.target ? `Offer PKR ${fmt(r.target)}, never pay more than PKR ${fmt(r.walkAway)}` : r.note),
 };

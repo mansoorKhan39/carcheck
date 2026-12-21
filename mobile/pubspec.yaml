@@ -39,7 +39,8 @@ dependencies:
   flutter_secure_storage: ^11.2.0
   google_fonts: ^9.0.0
   image_picker: ^1.1.2
-  video_thumbnail: ^0.5.3
+  video_thumbnail:
+    path: packages/video_thumbnail
 
 dev_dependencies:
   flutter_test:
@@ -64,7 +65,7 @@ flutter:
   uses-material-design: true
 
   assets:
-    - assets/images/car.png
+    - assets/images/
 
   fonts:
     - family: Montserrat
@@ -109,3 +110,8 @@ flutter:
   #
   # For details regarding fonts from package dependencies,
   # see https://flutter.dev/to/font-from-package
+
+# path_provider_android 2.3+ pulls in the jni package, which needs a separate NDK download.
+# This older version has no jni and works fine for this app.
+dependency_overrides:
+  path_provider_android: 2.2.23

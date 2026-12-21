@@ -7,6 +7,7 @@ import '../theme/app_theme.dart';
 import '../util/errors.dart';
 import '../widgets/chunky.dart';
 import '../widgets/common.dart';
+import '../widgets/motion.dart';
 
 class _Msg {
   const _Msg(this.role, this.text);
@@ -205,7 +206,7 @@ class _ChatTabState extends State<ChatTab> with AutomaticKeepAliveClientMixin {
                     padding: EdgeInsets.symmetric(horizontal: pad, vertical: 8),
                     children: [
                       if (_messages.isEmpty) _intro(context),
-                      for (final m in _messages) _bubble(context, m),
+                      for (final m in _messages) FadeSlide(duration: const Duration(milliseconds: 320), offset: 10, child: _bubble(context, m)),
                       if (_sending)
                         Align(
                           alignment: Alignment.centerLeft,

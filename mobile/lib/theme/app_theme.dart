@@ -144,6 +144,29 @@ InputDecoration fieldDecoration(
   );
 }
 
+/// New screens fade in while sliding in a little from the right.
+class SoftPageTransitions extends PageTransitionsBuilder {
+  const SoftPageTransitions();
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    final curved = CurvedAnimation(parent: animation, curve: Curves.easeOutCubic);
+    return FadeTransition(
+      opacity: curved,
+      child: SlideTransition(
+        position: Tween<Offset>(begin: const Offset(0.06, 0), end: Offset.zero).animate(curved),
+        child: child,
+      ),
+    );
+  }
+}
+
 class AppTheme {
   static ThemeData build(Brightness brightness) {
     final p = brightness == Brightness.dark ? Pal.dark : Pal.light;
@@ -166,6 +189,15 @@ class AppTheme {
       bodyLarge: plain.bodyLarge?.copyWith(fontSize: 16, fontWeight: FontWeight.w600, color: p.text),
     );
     return base.copyWith(
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: {
+          TargetPlatform.android: SoftPageTransitions(),
+          TargetPlatform.iOS: SoftPageTransitions(),
+          TargetPlatform.windows: SoftPageTransitions(),
+          TargetPlatform.linux: SoftPageTransitions(),
+          TargetPlatform.macOS: SoftPageTransitions(),
+        },
+      ),
       textTheme: text,
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,

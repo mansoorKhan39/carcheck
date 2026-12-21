@@ -7,3 +7,7 @@ build_apk.cmd    builds CarCheck-PK.apk (also uses the Vercel backend)
 run.cmd          only for local testing of the backend and ML service on your laptop
 
 Never zip or upload backend\.env (it holds your secrets).
+
+Real car photo on the home screen:
+  put a JPG named  car_photo.jpg  in  mobile\assets\images\  (about 1600 px wide, under 500 KB).
+  Use a photo you own or one from a free-licence site (Unsplash, Pexels). If the file is missing, the drawn car is shown.

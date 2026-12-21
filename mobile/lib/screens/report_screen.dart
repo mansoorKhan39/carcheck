@@ -10,6 +10,7 @@ import '../util/errors.dart';
 import '../util/format.dart';
 import '../widgets/chunky.dart';
 import '../widgets/common.dart';
+import '../widgets/motion.dart';
 import 'chat_tab.dart';
 import 'photos_tab.dart';
 
@@ -362,7 +363,10 @@ class _SummaryTabState extends State<SummaryTab> {
           const SizedBox(height: 4),
           Text(c.gradeText ?? '', style: TextStyle(color: p.muted, fontWeight: FontWeight.w700)),
           const SizedBox(height: 10),
-          Text('${lakh(c.bandLow!)} to ${lakh(c.bandHigh!)}', style: displayStyle(32, p.text, spacing: -1)),
+          CountUp(
+            value: c.bandLow!,
+            builder: (c1, lo) => CountUp(value: c.bandHigh!, builder: (c2, hi) => Text('${lakh(lo)} to ${lakh(hi)}', style: displayStyle(32, p.text, spacing: -1))),
+          ),
           Text('${pkr(c.bandLow!)} to ${pkr(c.bandHigh!)}', style: TextStyle(color: p.muted, fontWeight: FontWeight.w600)),
           const SizedBox(height: 12),
           Container(
@@ -469,6 +473,11 @@ class _SummaryTabState extends State<SummaryTab> {
     );
   }
 
+  /// Each block of the summary slides in a little after the one before it.
+  List<Widget> _stagger(List<Widget> items, {int start = 0}) => [
+        for (var i = 0; i < items.length; i++) FadeSlide(delay: Duration(milliseconds: 60 * (start + i).clamp(0, 14)), child: items[i]),
+      ];
+
   Widget _statTile(BuildContext context, String value, String label) {
     final p = Pal.of(context);
     return ChunkyCard(
@@ -477,7 +486,7 @@ class _SummaryTabState extends State<SummaryTab> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(value, style: displayStyle(26, p.text, spacing: -0.5)),
+          CountUp(value: int.tryParse(value) ?? 0, duration: const Duration(milliseconds: 700), builder: (c, v) => Text('$v', style: displayStyle(26, p.text, spacing: -0.5))),
           const SizedBox(height: 2),
           Text(label, style: TextStyle(color: p.muted, fontSize: 12, fontWeight: FontWeight.w600)),
         ],
@@ -613,7 +622,7 @@ class _SummaryTabState extends State<SummaryTab> {
             if (mid != null) ...[
               const _Label('Market price for this car, any condition'),
               const SizedBox(height: 4),
-              Text(lakh(mid), style: displayStyle(42, p.text, spacing: 0)),
+              CountUp(value: mid, builder: (c, v) => Text(lakh(v), style: displayStyle(42, p.text, spacing: 0))),
               Text(pkr(mid), style: TextStyle(color: p.muted, fontWeight: FontWeight.w600)),
               const SizedBox(height: 12),
               _gapNote(context, r.fields.price, mid),
@@ -786,8 +795,8 @@ class _SummaryTabState extends State<SummaryTab> {
           const SizedBox(height: 22),
           LayoutBuilder(
             builder: (context, box) {
-              final left = _leftColumn(context, style);
-              final right = _rightColumn(context);
+              final left = _stagger(_leftColumn(context, style));
+              final right = _stagger(_rightColumn(context), start: 3);
               if (box.maxWidth >= 860) {
                 return Row(
                   crossAxisAlignment: CrossAxisAlignment.start,

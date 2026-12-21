@@ -6,6 +6,7 @@ import '../theme/app_theme.dart';
 import '../util/errors.dart';
 import '../widgets/chunky.dart';
 import '../widgets/common.dart';
+import '../widgets/motion.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -89,7 +90,7 @@ class _LoginScreenState extends State<LoginScreen> {
         children: [
           BrandMark(color: p.text, size: wide ? 26 : 22),
           SizedBox(height: wide ? 28 : 6),
-          Image.asset('assets/images/car.png', height: wide ? 190 : 120, fit: BoxFit.contain),
+          Floaty(child: Image.asset('assets/images/car.png', height: wide ? 190 : 120, fit: BoxFit.contain)),
           SizedBox(height: wide ? 28 : 10),
           Text('Check the car.\nThen pay.', style: displayStyle(wide ? 60 : 40, p.text, spacing: -1.4, height: 1.05)),
           const SizedBox(height: 12),

@@ -6,6 +6,7 @@ const { llmError } = require('../llm/errors');
 const { inspectPhoto } = require('../services/inspect');
 const { SHOT_BY_ID, EXTRA_SHOT, MAX_PHOTOS } = require('../rules/shots');
 const { computeCondition } = require('../rules/condition');
+const { computeNegotiation } = require('../rules/negotiation');
 
 // ~900k base64 characters is about 650 KB of image. The app shrinks photos before sending.
 const mimeSchema = z.enum(['image/jpeg', 'image/png', 'image/webp']);
@@ -53,6 +54,15 @@ exports.inspect = async (req, res) => {
 
   r.condition = computeCondition({ findings: r.findings.map(plain), priceRange: plain(r.priceRange), price: r.fields.price });
   r.markModified('condition');
+  // the best price to offer depends on the condition: work it out again with the new photo
+  if (r.verdict && r.verdict !== 'SUSPICIOUS' && r.priceRange && r.priceRange.low > 0) {
+    const pr = plain(r.priceRange);
+    r.negotiation = computeNegotiation({
+      price: r.fields.price, range: { low: pr.low, mid: pr.mid, high: pr.high },
+      flags: (r.flags || []).map(plain), verdict: r.verdict, condition: r.condition,
+    });
+    r.markModified('negotiation');
+  }
   await r.save();
   res.status(201).json({ result: { ...result, id }, condition: r.condition });
 };

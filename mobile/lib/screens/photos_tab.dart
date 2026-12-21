@@ -17,6 +17,7 @@ import '../util/format.dart';
 import '../widgets/chunky.dart';
 import '../widgets/common.dart';
 import '../widgets/damage_overlay.dart';
+import '../widgets/motion.dart';
 
 /// The last upload for one shot, kept on the phone so the AI's boxes can be drawn on the photo.
 class _Fresh {
@@ -335,7 +336,7 @@ class _PhotosTabState extends State<PhotosTab> with AutomaticKeepAliveClientMixi
   }
 
   Widget _issueRow(int i, FindingIssue issue) {
-    final c = severityColor(issue.severity);
+    final c = damageColor(issue.severity);
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Row(
@@ -385,7 +386,10 @@ class _PhotosTabState extends State<PhotosTab> with AutomaticKeepAliveClientMixi
           const SizedBox(height: 4),
           Text(c.gradeText ?? '', style: TextStyle(color: p.muted, fontWeight: FontWeight.w700)),
           const SizedBox(height: 10),
-          Text('${lakh(c.bandLow!)} to ${lakh(c.bandHigh!)}', style: displayStyle(30, p.text, spacing: -0.8)),
+          CountUp(
+            value: c.bandLow!,
+            builder: (c1, lo) => CountUp(value: c.bandHigh!, builder: (c2, hi) => Text('${lakh(lo)} to ${lakh(hi)}', style: displayStyle(30, p.text, spacing: -0.8))),
+          ),
           Text('${pkr(c.bandLow!)} to ${pkr(c.bandHigh!)}', style: TextStyle(color: p.muted, fontWeight: FontWeight.w600)),
           const SizedBox(height: 10),
           Text(c.message ?? '', style: const TextStyle(fontWeight: FontWeight.w600, height: 1.4)),
@@ -486,7 +490,7 @@ class _PhotosTabState extends State<PhotosTab> with AutomaticKeepAliveClientMixi
             for (final section in sections) ...[
               SectionTitle(section),
               for (final s in kShots.where((x) => x.section == section)) ...[
-                _shotCard(s.id, s.title, s.guide, p),
+                FadeSlide(delay: Duration(milliseconds: 40 * (kShots.indexOf(s)).clamp(0, 12)), offset: 12, child: _shotCard(s.id, s.title, s.guide, p)),
                 const SizedBox(height: 12),
               ],
             ],

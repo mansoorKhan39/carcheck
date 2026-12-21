@@ -33,7 +33,7 @@ const reportSchema = new mongoose.Schema(
     checklist: [{ item: String, group: String, done: { type: Boolean, default: false } }],
     sellerQuestions: [String],
     drafts: { en: String, romanUrdu: String, romanPashto: String },
-    negotiation: { target: Number, walkAway: Number, flagDiscount: Number, note: String, script: String },
+    negotiation: { target: Number, walkAway: Number, flagDiscount: Number, note: String, script: String, walkAwayReason: String },
     findings: [{
       type: { type: String }, text: String, confidence: String, status: String, quality: String, odometerKm: Number,
       issues: [{ label: String, severity: String, _id: false }],

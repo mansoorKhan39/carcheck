@@ -36,7 +36,7 @@ const Map<String, String> kIssueNames = {
   'other': 'Something unusual',
 };
 
-Color severityColor(String s) {
+Color damageColor(String s) {
   switch (s) {
     case 'HIGH':
       return const Color(0xFFFF4D55);
@@ -84,7 +84,7 @@ class _BoxPainter extends CustomPainter {
       final m = marks[i];
       if (!m.hasBox) continue;
       final rect = Rect.fromLTWH(m.x! * size.width, m.y! * size.height, m.w! * size.width, m.h! * size.height);
-      final c = severityColor(m.severity);
+      final c = damageColor(m.severity);
       canvas.drawRRect(
         RRect.fromRectAndRadius(rect, const Radius.circular(6)),
         Paint()

@@ -23,17 +23,33 @@ test('target never goes below 95% of the low end', () => {
   assert.ok(r.flagDiscount <= 0.15);
 });
 
-test('target is never above walk-away, and walk-away never above asking price', () => {
+test('target is never above walk-away, and walk-away is ALWAYS below the asking price, with a reason', () => {
   for (const price of [2_500_000, 3_000_000, 3_300_000, 3_400_000, 3_600_000, 5_000_000]) {
     const r = computeNegotiation({ price, range, flags: [{ severity: 'LOW' }], verdict: 'FAIR' });
     assert.ok(r.target <= r.walkAway, `price ${price}`);
-    assert.ok(r.walkAway <= price, `price ${price}`);
+    assert.ok(r.walkAway < price, `price ${price}`);
+    assert.ok(r.target < price, `price ${price}`);
+    assert.ok(r.walkAwayReason.length > 20, `price ${price}`);
   }
 });
 
-test('cheap asking price: target is the asking price itself', () => {
+test('cheap asking price: still some room below it', () => {
   const r = computeNegotiation({ price: 2_900_000, range, flags: [], verdict: 'GOOD_DEAL' });
-  assert.strictEqual(r.target, 2_900_000);
+  assert.ok(r.target < 2_900_000);
+  assert.ok(r.walkAway < 2_900_000);
+  assert.match(r.walkAwayReason, /never pay full price/);
+});
+
+test('with photos: the cap is the top of the fair range for the condition, and problems add room', () => {
+  const cond = { grade: 'C', band: { low: 3_000_000, high: 3_200_000 }, points: 5 };
+  const high = computeNegotiation({ price: 3_900_000, range, flags: [], verdict: 'OVERPRICED', condition: cond });
+  assert.strictEqual(high.walkAway, 3_200_000);
+  assert.match(high.walkAwayReason, /above the top of the fair range for a car in this condition/);
+  const inBand = computeNegotiation({ price: 3_150_000, range, flags: [], verdict: 'FAIR', condition: cond });
+  assert.ok(inBand.walkAway <= Math.round(3_150_000 * 0.93 / 10000) * 10000 + 10000);
+  assert.match(inBand.walkAwayReason, /photos show problems/);
+  const clean = computeNegotiation({ price: 3_150_000, range, flags: [], verdict: 'FAIR', condition: { ...cond, points: 0 } });
+  assert.ok(clean.walkAway > inBand.walkAway);
 });
 
 test('SUSPICIOUS gives no price, only a warning', () => {

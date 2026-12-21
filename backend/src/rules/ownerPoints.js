@@ -48,7 +48,10 @@ function buildOwnerPoints(report) {
   const c = report.condition;
   if (c && c.band) price.push(`For this car's condition (${String(c.gradeText || '').toLowerCase()}), a fair price is PKR ${fmt(c.band.low)} to PKR ${fmt(c.band.high)}.`);
   const n = report.negotiation;
-  if (n && n.target) price.push(`You can offer around PKR ${fmt(n.target)}. Do not pay more than PKR ${fmt(n.walkAway)}.`);
+  if (n && n.target) {
+    price.push(`Start your offer at about PKR ${fmt(n.target)}.`);
+    price.push(`Do not pay more than PKR ${fmt(n.walkAway)}. ${n.walkAwayReason || ''}`.trim());
+  }
   if (c && c.priceVerdict === 'ABOVE') price.push('Tell the owner the price is above what this condition is worth, and point to the problems in the photos.');
   if (findings.some((f) => (f.issues || []).length > 0)) price.push('Use every problem seen in the photos to ask for a lower price.');
   price.push('Ask to have your own mechanic check the car before you pay. Never pay an advance before you see the car and the papers.');

@@ -7,6 +7,7 @@ import '../theme/app_theme.dart';
 import '../util/errors.dart';
 import '../widgets/chunky.dart';
 import '../widgets/common.dart';
+import '../widgets/motion.dart';
 import 'new_check_screen.dart';
 import 'report_screen.dart';
 import 'settings_tab.dart';
@@ -255,9 +256,11 @@ class HomeTab extends StatelessWidget {
       children: [
         Text(auth.name.isEmpty ? 'Salam' : 'Salam, ${auth.name}', style: TextStyle(fontSize: 15, color: p.muted, fontWeight: FontWeight.w600)),
         const SizedBox(height: 10),
-        Text('Check a used car\nbefore you pay', style: displayStyle(38, p.text, spacing: -1.2, height: 1.1)),
+        FadeSlide(delay: const Duration(milliseconds: 60), child: Text('Check a used car\nbefore you pay', style: displayStyle(38, p.text, spacing: -1.2, height: 1.1))),
         const SizedBox(height: 24),
-        ChunkyCard(
+        FadeSlide(
+          delay: const Duration(milliseconds: 160),
+          child: ChunkyCard(
           radius: 40,
           padding: const EdgeInsets.fromLTRB(22, 6, 6, 6),
           onTap: () => openNewCheck(context),
@@ -275,8 +278,11 @@ class HomeTab extends StatelessWidget {
             ],
           ),
         ),
+        ),
         const SizedBox(height: 18),
-        ChunkyCard(
+        FadeSlide(
+          delay: const Duration(milliseconds: 280),
+          child: ChunkyCard(
           glow: p.chili,
           padding: EdgeInsets.zero,
           child: Column(
@@ -286,12 +292,10 @@ class HomeTab extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(22, 22, 22, 0),
                 child: Text('Fair price, red flags\nand what to ask the seller.', style: displayStyle(20, p.text, spacing: -0.4, height: 1.22)),
               ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(14, 8, 14, 14),
-                child: Image.asset('assets/images/car.png', width: double.infinity, fit: BoxFit.contain),
-              ),
+              const HeroCarImage(),
             ],
           ),
+        ),
         ),
       ],
     );
@@ -320,8 +324,11 @@ class HomeTab extends StatelessWidget {
         else if (recent.isEmpty)
           const EmptyState(icon: Icons.receipt_long_rounded, text: 'No reports yet. Tap "New check" to start.')
         else
-          for (final r in recent) ...[
-            ReportTile(report: r, onTap: () => openReport(context, r.id)),
+          for (var i = 0; i < recent.length; i++) ...[
+            FadeSlide(
+              delay: Duration(milliseconds: 70 * i.clamp(0, 8)),
+              child: ReportTile(report: recent[i], onTap: () => openReport(context, recent[i].id)),
+            ),
             const SizedBox(height: 18),
           ],
       ],
@@ -424,13 +431,16 @@ class ReportsTab extends StatelessWidget {
                         spacing: gap,
                         runSpacing: gap,
                         children: [
-                          for (final r in reports.items)
+                          for (var i = 0; i < reports.items.length; i++)
                             SizedBox(
                               width: itemWidth,
-                              child: ReportTile(
-                                report: r,
-                                onTap: () => openReport(context, r.id),
-                                onDelete: () => _confirmDelete(context, r.id),
+                              child: FadeSlide(
+                                delay: Duration(milliseconds: 70 * i.clamp(0, 8)),
+                                child: ReportTile(
+                                  report: reports.items[i],
+                                  onTap: () => openReport(context, reports.items[i].id),
+                                  onDelete: () => _confirmDelete(context, reports.items[i].id),
+                                ),
                               ),
                             ),
                         ],
