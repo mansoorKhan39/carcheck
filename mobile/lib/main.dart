@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import 'api/api_client.dart';
@@ -10,7 +11,16 @@ import 'state/reports_state.dart';
 import 'theme/app_theme.dart';
 import 'widgets/chunky.dart';
 
-void main() => runApp(const CarCheckApp());
+void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
+    statusBarColor: Color(0x00000000),
+    statusBarIconBrightness: Brightness.light,
+    systemNavigationBarColor: Color(0xFF0D0D0F),
+    systemNavigationBarIconBrightness: Brightness.light,
+  ));
+  runApp(const CarCheckApp());
+}
 
 class CarCheckApp extends StatefulWidget {
   const CarCheckApp({super.key});

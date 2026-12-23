@@ -8,6 +8,5 @@ run.cmd          only for local testing of the backend and ML service on your la
 
 Never zip or upload backend\.env (it holds your secrets).
 
-Real car photo on the home screen:
-  put a JPG named  car_photo.jpg  in  mobile\assets\images\  (about 1600 px wide, under 500 KB).
-  Use a photo you own or one from a free-licence site (Unsplash, Pexels). If the file is missing, the drawn car is shown.
+Car photo: mobile\assets\images\car_photo.jpg is used on the login and home screens.
+To change it, replace that file with another JPG (about 1600 px wide, under 500 KB). If the file is missing, the drawn car is shown.

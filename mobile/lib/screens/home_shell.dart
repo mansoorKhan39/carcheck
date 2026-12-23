@@ -292,7 +292,7 @@ class HomeTab extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(22, 22, 22, 0),
                 child: Text('Fair price, red flags\nand what to ask the seller.', style: displayStyle(20, p.text, spacing: -0.4, height: 1.22)),
               ),
-              const HeroCarImage(),
+              const CarPhoto(height: 200, borderRadius: BorderRadius.vertical(bottom: Radius.circular(28))),
             ],
           ),
         ),

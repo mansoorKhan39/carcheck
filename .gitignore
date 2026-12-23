@@ -32,10 +32,3 @@ Runner/GeneratedPluginRegistrant.*
 !default.mode2v3
 !default.pbxuser
 !default.perspectivev3
-
-mobile/build/
-mobile/.dart_tool/
-mobile/android/build/
-mobile/android/.kotlin/
-mobile/android/.gradle/
-*.apk

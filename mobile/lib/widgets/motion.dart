@@ -113,24 +113,56 @@ class _FloatyState extends State<Floaty> with SingleTickerProviderStateMixin {
   }
 }
 
-/// The big car picture on the home screen.
-/// If the file assets/images/car_photo.jpg exists, that real photo is used. If not, the drawn car is shown.
-class HeroCarImage extends StatelessWidget {
-  const HeroCarImage({super.key});
+/// The car picture. Uses assets/images/car_photo.jpg; if that file is missing, the drawn car is shown instead.
+/// It zooms out slowly when it first appears and has a soft dark fade at the bottom.
+class CarPhoto extends StatelessWidget {
+  const CarPhoto({super.key, this.height = 210, this.borderRadius = BorderRadius.zero});
+
+  final double height;
+  final BorderRadius borderRadius;
 
   @override
   Widget build(BuildContext context) {
     final p = Pal.of(context);
-    return Image.asset(
+    final photo = Image.asset(
       'assets/images/car_photo.jpg',
       width: double.infinity,
-      height: 210,
+      height: height,
       fit: BoxFit.cover,
-      errorBuilder: (context, error, stack) => Padding(
-        padding: const EdgeInsets.fromLTRB(14, 8, 14, 14),
-        child: Floaty(
-          amplitude: 5,
-          child: Image.asset('assets/images/car.png', width: double.infinity, fit: BoxFit.contain, errorBuilder: (c, e, s) => SizedBox(height: 120, child: Icon(Icons.directions_car_rounded, size: 64, color: p.muted))),
+      alignment: const Alignment(-0.2, 0.1),
+      errorBuilder: (context, error, stack) => Container(
+        height: height,
+        alignment: Alignment.center,
+        padding: const EdgeInsets.all(14),
+        child: Image.asset('assets/images/car.png', fit: BoxFit.contain, errorBuilder: (c, e, s) => Icon(Icons.directions_car_rounded, size: 64, color: p.muted)),
+      ),
+    );
+    return ClipRRect(
+      borderRadius: borderRadius,
+      child: SizedBox(
+        height: height,
+        width: double.infinity,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            TweenAnimationBuilder<double>(
+              tween: Tween<double>(begin: 1.14, end: 1.0),
+              duration: const Duration(milliseconds: 1800),
+              curve: Curves.easeOutCubic,
+              builder: (context, scale, child) => Transform.scale(scale: scale, child: child),
+              child: photo,
+            ),
+            const DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color(0x00000000), Color(0x00000000), Color(0x66000000)],
+                  stops: [0.0, 0.6, 1.0],
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
