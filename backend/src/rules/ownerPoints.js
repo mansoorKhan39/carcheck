@@ -31,7 +31,7 @@ function buildOwnerPoints(report) {
   const ask = buildSellerQuestions(fields, flags).map((q) => q.en);
   const seen = new Set();
   for (const f of findings) {
-    if (f.quality === 'RETAKE') continue;
+    if (f.quality === 'RETAKE' || f.type === 'owner_text') continue;
     const where = ((SHOT_BY_ID[f.type] && SHOT_BY_ID[f.type].title) || 'car').toLowerCase();
     for (const i of f.issues || []) {
       const key = `${i.label}|${f.type}`;
@@ -53,7 +53,7 @@ function buildOwnerPoints(report) {
     price.push(`Do not pay more than PKR ${fmt(n.walkAway)}. ${n.walkAwayReason || ''}`.trim());
   }
   if (c && c.priceVerdict === 'ABOVE') price.push('Tell the owner the price is above what this condition is worth, and point to the problems in the photos.');
-  if (findings.some((f) => (f.issues || []).length > 0)) price.push('Use every problem seen in the photos to ask for a lower price.');
+  if (findings.some((f) => f.type !== 'owner_text' && (f.issues || []).length > 0)) price.push('Use every problem seen in the photos to ask for a lower price.');
   price.push('Ask to have your own mechanic check the car before you pay. Never pay an advance before you see the car and the papers.');
 
   return { ask: ask.slice(0, 14), price };

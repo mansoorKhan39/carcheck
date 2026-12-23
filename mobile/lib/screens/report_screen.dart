@@ -146,7 +146,7 @@ class _Tabs extends StatelessWidget {
           Expanded(
             child: TabBarView(
               children: [
-                SummaryTab(report: report),
+                SummaryTab(report: report, onDescribed: onRefresh),
                 FlagsTab(report: report),
                 ChecklistTab(report: report),
                 PhotosTab(report: report, onChanged: onRefresh),
@@ -244,7 +244,9 @@ class _FlagCard extends StatelessWidget {
 // ------------------------------------------------------------------ Summary
 
 class SummaryTab extends StatefulWidget {
-  const SummaryTab({super.key, required this.report});
+  const SummaryTab({super.key, required this.report, this.onDescribed});
+
+  final VoidCallback? onDescribed;
 
   final Report report;
 
@@ -254,6 +256,68 @@ class SummaryTab extends StatefulWidget {
 
 class _SummaryTabState extends State<SummaryTab> {
   bool _feedbackSent = false;
+  final _describe = TextEditingController();
+  bool _sending = false;
+
+  @override
+  void dispose() {
+    _describe.dispose();
+    super.dispose();
+  }
+
+  Future<void> _sendDescription() async {
+    final text = _describe.text.trim();
+    final messenger = ScaffoldMessenger.of(context);
+    if (text.length < 5) {
+      messenger.showSnackBar(const SnackBar(content: Text('Write a little about the condition first.')));
+      return;
+    }
+    setState(() => _sending = true);
+    try {
+      await context.read<ApiClient>().post('/reports/${widget.report.id}/describe',
+          body: {'text': text}, timeout: const Duration(seconds: 60));
+      widget.onDescribed?.call();
+      _describe.clear();
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(friendlyError(e))));
+    }
+    if (mounted) setState(() => _sending = false);
+  }
+
+  /// Step 2: the buyer explains the condition in words, adds photos, or both.
+  Widget _describeCard(BuildContext context, bool done) {
+    final p = Pal.of(context);
+    final tabs = DefaultTabController.maybeOf(context);
+    return ChunkyCard(
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(done ? 'Update the condition' : 'Get a more exact price', style: displayStyle(18, p.text, spacing: -0.3)),
+          const SizedBox(height: 6),
+          Text('Explain the condition of the car, add photos, or both.',
+              style: TextStyle(color: p.muted, fontWeight: FontWeight.w600, height: 1.4)),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _describe,
+            minLines: 2,
+            maxLines: 5,
+            maxLength: 1000,
+            decoration: fieldDecoration(context, label: 'For example: bumper par dent hai, engine theek hai'),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            children: [
+              ChunkyButton(label: _sending ? 'Checking...' : 'Get estimate', compact: true, onPressed: _sending ? () {} : _sendDescription),
+              ChunkyButton(label: 'Add photos', icon: Icons.add_a_photo_rounded, compact: true, color: p.surface, textColor: p.text, onPressed: () => tabs?.animateTo(3)),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
 
   Future<void> _feedback(bool correct) async {
     String? note;
@@ -332,25 +396,7 @@ class _SummaryTabState extends State<SummaryTab> {
     final p = Pal.of(context);
     final c = widget.report.condition;
     final tabs = DefaultTabController.maybeOf(context);
-    if (c == null || !c.hasPrice) {
-      return ChunkyCard(
-        padding: const EdgeInsets.all(20),
-        onTap: () => tabs?.animateTo(3),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text("Price for this car's condition", style: displayStyle(18, p.text, spacing: -0.3)),
-            const SizedBox(height: 6),
-            Text(
-              c?.message ?? "Add clear photos of the car and the AI will narrow the price to this car's condition.",
-              style: TextStyle(color: p.muted, fontWeight: FontWeight.w600, height: 1.4),
-            ),
-            const SizedBox(height: 12),
-            ChunkyButton(label: 'Add photos and videos', icon: Icons.add_a_photo_rounded, compact: true, onPressed: () => tabs?.animateTo(3)),
-          ],
-        ),
-      );
-    }
+    if (c == null || !c.hasPrice) return const SizedBox.shrink();
     final verdict = c.priceVerdict;
     final color = verdict == 'ABOVE' ? p.orange : (verdict == 'BELOW' ? p.blue : p.green);
     return ChunkyCard(
@@ -361,6 +407,11 @@ class _SummaryTabState extends State<SummaryTab> {
         children: [
           Text("Price for this car's condition", style: displayStyle(18, p.text, spacing: -0.3)),
           const SizedBox(height: 4),
+          if (c.estimate != null) ...[
+            CountUp(value: c.estimate!, builder: (x, v) => Text(lakh(v), style: displayStyle(42, p.text, spacing: 0))),
+            Text('Estimate, not a guaranteed price', style: TextStyle(color: p.muted, fontSize: 13)),
+            const SizedBox(height: 8),
+          ],
           Text(c.gradeText ?? '', style: TextStyle(color: p.muted, fontWeight: FontWeight.w700)),
           const SizedBox(height: 10),
           CountUp(
@@ -564,6 +615,7 @@ class _SummaryTabState extends State<SummaryTab> {
     final mid = r.priceMid;
     final high = r.priceHigh;
     final city = r.fields.city;
+    final refined = r.condition?.hasPrice ?? false;
     final fuel = r.fields.fuel;
     final sub = [
       if (city != null && city.isNotEmpty) titleCase(city),
@@ -586,6 +638,49 @@ class _SummaryTabState extends State<SummaryTab> {
       ),
       const SizedBox(height: 16),
       ChunkyCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (!refined && low != null && high != null) ...[
+              const _Label('Price range for this car'),
+              const SizedBox(height: 4),
+              Text('${lakh(low)} to ${lakh(high)}', style: displayStyle(32, p.text, spacing: 0)),
+              const SizedBox(height: 8),
+              Text('Asking price: ${pkr(r.fields.price)}', style: const TextStyle(fontWeight: FontWeight.w800)),
+            ] else if (mid != null) ...[
+              const _Label('Market price for this car, any condition'),
+              const SizedBox(height: 4),
+              CountUp(value: mid, builder: (c, v) => Text(lakh(v), style: displayStyle(42, p.text, spacing: 0))),
+              Text(pkr(mid), style: TextStyle(color: p.muted, fontWeight: FontWeight.w600)),
+              const SizedBox(height: 12),
+              _gapNote(context, r.fields.price, mid),
+              const SizedBox(height: 18),
+              const _Label('Asking price'),
+              const SizedBox(height: 2),
+              Text('${lakh(r.fields.price)}  -  ${pkr(r.fields.price)}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+            ] else ...[
+              const _Label('Asking price'),
+              const SizedBox(height: 4),
+              Text(lakh(r.fields.price), style: displayStyle(34, p.text, spacing: 0)),
+              Text(pkr(r.fields.price), style: TextStyle(color: p.muted, fontWeight: FontWeight.w600)),
+            ],
+            if (low != null && high != null) ...[
+              const SizedBox(height: 18),
+              PriceRangeBar(low: low, high: high, price: r.fields.price),
+              const SizedBox(height: 8),
+              Text('Market range: ${pkr(low)} to ${pkr(high)}', style: const TextStyle(fontWeight: FontWeight.w700)),
+              const SizedBox(height: 4),
+              Text(
+                'About 8 in 10 similar cars are priced inside this range. It is wide because it covers cars in every condition. Explain the condition or add photos to narrow it.',
+                style: TextStyle(color: p.muted, fontSize: 13, height: 1.35),
+              ),
+            ],
+          ],
+        ),
+      ),
+      const SizedBox(height: 16),
+      // Until the condition is known, only the range is shown. A suspicious listing is always flagged.
+      if (refined || r.verdict == 'SUSPICIOUS') ChunkyCard(
         glow: style.color,
         padding: const EdgeInsets.all(20),
         child: Column(
@@ -612,44 +707,11 @@ class _SummaryTabState extends State<SummaryTab> {
       ),
       const SizedBox(height: 16),
       _conditionCard(context),
+      if (refined) const SizedBox(height: 16),
+      _describeCard(context, refined),
       const SizedBox(height: 16),
       _healthCard(context),
       const SizedBox(height: 16),
-      ChunkyCard(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (mid != null) ...[
-              const _Label('Market price for this car, any condition'),
-              const SizedBox(height: 4),
-              CountUp(value: mid, builder: (c, v) => Text(lakh(v), style: displayStyle(42, p.text, spacing: 0))),
-              Text(pkr(mid), style: TextStyle(color: p.muted, fontWeight: FontWeight.w600)),
-              const SizedBox(height: 12),
-              _gapNote(context, r.fields.price, mid),
-              const SizedBox(height: 18),
-              const _Label('Asking price'),
-              const SizedBox(height: 2),
-              Text('${lakh(r.fields.price)}  -  ${pkr(r.fields.price)}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-            ] else ...[
-              const _Label('Asking price'),
-              const SizedBox(height: 4),
-              Text(lakh(r.fields.price), style: displayStyle(34, p.text, spacing: 0)),
-              Text(pkr(r.fields.price), style: TextStyle(color: p.muted, fontWeight: FontWeight.w600)),
-            ],
-            if (low != null && high != null) ...[
-              const SizedBox(height: 18),
-              PriceRangeBar(low: low, high: high, price: r.fields.price),
-              const SizedBox(height: 8),
-              Text('Market range: ${pkr(low)} to ${pkr(high)}', style: const TextStyle(fontWeight: FontWeight.w700)),
-              const SizedBox(height: 4),
-              Text(
-                'About 8 in 10 similar cars are priced inside this range. It is wide because it covers cars in every condition. Add photos to narrow it.',
-                style: TextStyle(color: p.muted, fontSize: 13, height: 1.35),
-              ),
-            ],
-          ],
-        ),
-      ),
       const SizedBox(height: 16),
       Wrap(
         spacing: 10,

@@ -147,7 +147,9 @@ class Finding {
 
 /// The price for the condition of this car, worked out from the photos.
 class Condition {
-  Condition({required this.grade, this.gradeText, this.message, this.bandLow, this.bandHigh, this.priceVerdict});
+  Condition({required this.grade, this.gradeText, this.message, this.bandLow, this.bandHigh, this.priceVerdict, this.estimate});
+
+  final int? estimate;
 
   final String grade; // A | B | C | D | NOT_ENOUGH
   final String? gradeText;
@@ -167,6 +169,7 @@ class Condition {
       bandLow: asInt(band['low']),
       bandHigh: asInt(band['high']),
       priceVerdict: nz(j['priceVerdict']),
+      estimate: asInt(j['estimate']),
     );
   }
 }

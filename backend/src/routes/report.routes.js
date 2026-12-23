@@ -22,6 +22,7 @@ router.patch('/:id/checklist', wrap(c.tick));
 router.get('/:id/chat', wrap(chat.history));
 router.post('/:id/chat', chatLimiter, wrap(chat.send));
 router.post('/:id/inspect', express.json({ limit: '3mb' }), photoLimiter, wrap(photo.inspect));
+router.post('/:id/describe', chatLimiter, wrap(photo.describe));
 router.delete('/:id', wrap(c.remove));
 
 module.exports = router;

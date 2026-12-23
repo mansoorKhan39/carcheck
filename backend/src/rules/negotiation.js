@@ -40,7 +40,7 @@ function computeNegotiation({ price, range, flags = [], verdict, condition }) {
   const where = hasCondition ? `the top of the fair range for a car in this condition (PKR ${fmt(condition.band.low)} to PKR ${fmt(condition.band.high)})` : `the top of the market range (PKR ${fmt(range.low)} to PKR ${fmt(range.high)})`;
   const walkAwayReason = capped
     ? `The asking price is above ${where}. Paying more than PKR ${fmt(walkAway)} means paying more than the car is worth.`
-    : `The asking price is already inside ${where}, but you should never pay full price. PKR ${fmt(walkAway)} is ${Math.round((1 - walkAway / price) * 100)}% below it${points > 0 ? `, because the photos show problems you can use to ask for less` : ', which leaves room to bargain'}.`;
+    : `The asking price is already inside ${where}, but you should never pay full price. PKR ${fmt(walkAway)} is ${Math.round((1 - walkAway / price) * 100)}% below it${points > 0 ? `, because ${condition.basis === 'DESCRIPTION' || condition.basis === 'BOTH' ? 'the car has problems' : 'the photos show problems'} you can use to ask for less` : ', which leaves room to bargain'}.`;
   return {
     target, walkAway, flagDiscount: discount, walkAwayReason,
     note: '',

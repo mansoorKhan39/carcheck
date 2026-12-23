@@ -36,10 +36,13 @@ function computeCondition({ findings = [], priceRange, price }) {
   for (const f of usable) {
     let p = 0;
     for (const i of f.issues || []) p += WEIGHT[i.severity] || 1;
-    points += Math.min(p, 4); // one photo cannot count for more than 4 points
+    points += Math.min(p, f.type === 'owner_text' ? 8 : 4); // one photo cannot count for more than 4 points
   }
-  const base = { coverage, covered, missing, points, photos: findings.length };
-  if (coverage < 0.6) {
+  const told = usable.some((f) => f.type === 'owner_text');
+  const photos = findings.filter((f) => f && f.type !== 'owner_text').length;
+  const basis = told ? (photos ? 'BOTH' : 'DESCRIPTION') : 'PHOTOS';
+  const base = { coverage, covered, missing, points, photos, basis };
+  if (!told && coverage < 0.6) {
     return { ...base, grade: 'NOT_ENOUGH', message: `Add clear photos of ${missing.map((m) => GROUP_NAMES[m]).slice(0, 3).join(', ')} to get a price for this car's condition.` };
   }
   let grade;
@@ -58,9 +61,11 @@ function computeCondition({ findings = [], priceRange, price }) {
   const message = {
     BELOW: 'The asking price is below the range for this condition. That is good if the papers and the owner check out. Ask why it is cheap.',
     WITHIN: "The asking price is in line with this car's condition.",
-    ABOVE: 'The asking price is higher than the range for this condition. Use the problems found in the photos to ask for a lower price.',
+    ABOVE: 'The asking price is higher than the range for this condition. Use the problems you found to ask for a lower price.',
   }[priceVerdict];
-  return { ...base, grade, gradeText: GRADE_TEXT[grade], band, priceVerdict, message };
+  const estimate = round10k((band.low + band.high) / 2);
+  const gradeText = told ? GRADE_TEXT[grade].replace(' in the photos', '') : GRADE_TEXT[grade];
+  return { ...base, grade, gradeText, band, estimate, priceVerdict, message };
 }
 
 module.exports = { computeCondition, bandFor, GRADE_TEXT };

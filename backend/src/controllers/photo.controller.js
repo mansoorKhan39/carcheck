@@ -6,6 +6,7 @@ const { llmError } = require('../llm/errors');
 const { inspectPhoto } = require('../services/inspect');
 const { SHOT_BY_ID, EXTRA_SHOT, MAX_PHOTOS } = require('../rules/shots');
 const { computeCondition } = require('../rules/condition');
+const { describeIssues } = require('../services/describe');
 const { computeNegotiation } = require('../rules/negotiation');
 
 // ~900k base64 characters is about 650 KB of image. The app shrinks photos before sending.
@@ -52,6 +53,13 @@ exports.inspect = async (req, res) => {
   r.findings = r.findings.filter((f) => f.type !== id);
   r.findings.push(stored);
 
+  reprice(r);
+  await r.save();
+  res.status(201).json({ result: { ...result, id }, condition: r.condition });
+};
+
+// Works out the condition and the best price again after new evidence.
+function reprice(r) {
   r.condition = computeCondition({ findings: r.findings.map(plain), priceRange: plain(r.priceRange), price: r.fields.price });
   r.markModified('condition');
   // the best price to offer depends on the condition: work it out again with the new photo
@@ -63,6 +71,20 @@ exports.inspect = async (req, res) => {
     });
     r.markModified('negotiation');
   }
+}
+
+// POST /reports/:id/describe { text } -> { condition }
+// The buyer explains the car's condition in words. A new description replaces the old one.
+exports.describe = async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ error: 'NOT_FOUND' });
+  const r = await Report.findOne({ _id: req.params.id, userId: req.user._id });
+  if (!r) return res.status(404).json({ error: 'NOT_FOUND' });
+  if (r.status !== 'DONE') return res.status(409).json({ error: 'REPORT_NOT_READY' });
+  const { text } = z.object({ text: z.string().trim().min(5).max(1000) }).parse(req.body);
+  const issues = await describeIssues({ llm: getLLM(), text });
+  r.findings = r.findings.filter((f) => f.type !== 'owner_text');
+  r.findings.push({ type: 'owner_text', text, quality: 'GOOD', confidence: 'LOW', issues });
+  reprice(r);
   await r.save();
-  res.status(201).json({ result: { ...result, id }, condition: r.condition });
+  res.status(201).json({ condition: r.condition });
 };
