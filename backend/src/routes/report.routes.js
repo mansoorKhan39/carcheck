@@ -24,6 +24,7 @@ router.post('/:id/chat', chatLimiter, wrap(chat.send));
 router.post('/:id/inspect', express.json({ limit: '3mb' }), photoLimiter, wrap(photo.inspect));
 router.post('/:id/describe', chatLimiter, wrap(photo.describe));
 router.post('/:id/reprice', chatLimiter, wrap(photo.reprice));
+router.delete('/:id/describe', chatLimiter, wrap(photo.clearDescription));
 router.delete('/:id', wrap(c.remove));
 
 module.exports = router;

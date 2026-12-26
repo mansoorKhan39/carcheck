@@ -44,3 +44,13 @@ test('keyword fallback finds the dented part, and respects "no dent"', () => {
   assert.strictEqual(buildRepairs([f('owner_text', ...keywordIssues('door per dent hai'))])[0].work, 'Door dent');
   assert.deepStrictEqual(keywordIssues('no dent'), []);
 });
+
+test('a new update is added to the earlier ones, repeats counted once', () => {
+  const { mergeIssues } = require('../src/services/describe');
+  const first = mergeIssues([], [dent('front door')]);
+  const second = mergeIssues(first, [{ label: 'scratch', severity: 'LOW', component: 'rear bumper' }]);
+  assert.strictEqual(second.length, 2);
+  const again = mergeIssues(second, [{ label: 'dent on door', severity: 'MEDIUM', component: 'front door' }]);
+  assert.strictEqual(again.length, 2);
+  assert.strictEqual(again[0].severity, 'MEDIUM');
+});

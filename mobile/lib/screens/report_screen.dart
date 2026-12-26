@@ -296,6 +296,19 @@ class _SummaryTabState extends State<SummaryTab> {
     if (mounted) setState(() => _sending = false);
   }
 
+  /// Removes everything typed about the condition (photo results stay).
+  Future<void> _clearDescription() async {
+    final api = context.read<ApiClient>();
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await api.delete('/reports/${widget.report.id}/describe');
+      widget.onDescribed?.call();
+      messenger.showSnackBar(const SnackBar(content: Text('Condition updates cleared.')));
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(friendlyError(e))));
+    }
+  }
+
   /// Step 2: the buyer explains the condition in words, adds photos, or both.
   Widget _describeCard(BuildContext context, bool done) {
     final p = Pal.of(context);
@@ -312,7 +325,9 @@ class _SummaryTabState extends State<SummaryTab> {
               style: TextStyle(color: p.muted, fontWeight: FontWeight.w600, height: 1.4)),
           if (told.isNotEmpty) ...[
             const SizedBox(height: 12),
-            Text('Your last update: "${told.last.text}"', style: const TextStyle(fontWeight: FontWeight.w700, height: 1.4)),
+            const Text('Your updates', style: TextStyle(fontWeight: FontWeight.w800)),
+            for (final note in told.last.text.split('\n'))
+              Text('\u2022 $note', style: const TextStyle(fontWeight: FontWeight.w700, height: 1.4)),
             const SizedBox(height: 4),
             Text(
               told.last.issues.isEmpty
@@ -320,6 +335,7 @@ class _SummaryTabState extends State<SummaryTab> {
                   : 'Problems found: ${told.last.issues.map((i) => i.label).join(', ')}',
               style: TextStyle(color: p.muted, height: 1.4),
             ),
+            TextButton(onPressed: _clearDescription, child: const Text('Clear all updates')),
           ],
           const SizedBox(height: 12),
           TextField(

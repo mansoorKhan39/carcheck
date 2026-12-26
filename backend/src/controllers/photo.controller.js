@@ -6,7 +6,7 @@ const { llmError } = require('../llm/errors');
 const { inspectPhoto } = require('../services/inspect');
 const { SHOT_BY_ID, EXTRA_SHOT, MAX_PHOTOS } = require('../rules/shots');
 const { computeCondition } = require('../rules/condition');
-const { describeIssues } = require('../services/describe');
+const { describeIssues, mergeIssues } = require('../services/describe');
 const { computeNegotiation } = require('../rules/negotiation');
 
 // ~900k base64 characters is about 650 KB of image. The app shrinks photos before sending.
@@ -74,16 +74,19 @@ function reprice(r) {
 }
 
 // POST /reports/:id/describe { text } -> { condition }
-// The buyer explains the car's condition in words. A new description replaces the old one.
+// The buyer explains the car's condition in words. A new description is added to the earlier ones.
 exports.describe = async (req, res) => {
   if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ error: 'NOT_FOUND' });
   const r = await Report.findOne({ _id: req.params.id, userId: req.user._id });
   if (!r) return res.status(404).json({ error: 'NOT_FOUND' });
   if (r.status !== 'DONE') return res.status(409).json({ error: 'REPORT_NOT_READY' });
   const { text } = z.object({ text: z.string().trim().min(5).max(1000) }).parse(req.body);
-  const issues = await describeIssues({ llm: getLLM(), text });
+  const found = await describeIssues({ llm: getLLM(), text });
+  const earlier = r.findings.filter((f) => f.type === 'owner_text').map(plain);
+  const issues = mergeIssues(earlier.flatMap((f) => f.issues || []), found);
+  const notes = earlier.flatMap((f) => String(f.text || '').split('\n')).filter((n) => n && n !== text);
   r.findings = r.findings.filter((f) => f.type !== 'owner_text');
-  r.findings.push({ type: 'owner_text', text, quality: 'GOOD', confidence: 'LOW', issues });
+  r.findings.push({ type: 'owner_text', text: [...notes, text].slice(-10).join('\n'), quality: 'GOOD', confidence: 'LOW', issues });
   reprice(r);
   await r.save();
   res.status(201).json({ condition: r.condition });
@@ -96,6 +99,19 @@ exports.reprice = async (req, res) => {
   const r = await Report.findOne({ _id: req.params.id, userId: req.user._id });
   if (!r) return res.status(404).json({ error: 'NOT_FOUND' });
   if (r.status !== 'DONE') return res.status(409).json({ error: 'REPORT_NOT_READY' });
+  reprice(r);
+  await r.save();
+  res.json({ condition: r.condition });
+};
+
+// DELETE /reports/:id/describe -> { condition }
+// Removes everything the buyer typed about the condition. Photo results stay.
+exports.clearDescription = async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ error: 'NOT_FOUND' });
+  const r = await Report.findOne({ _id: req.params.id, userId: req.user._id });
+  if (!r) return res.status(404).json({ error: 'NOT_FOUND' });
+  if (r.status !== 'DONE') return res.status(409).json({ error: 'REPORT_NOT_READY' });
+  r.findings = r.findings.filter((f) => f.type !== 'owner_text');
   reprice(r);
   await r.save();
   res.json({ condition: r.condition });

@@ -1,6 +1,7 @@
 // Turns the buyer's own words about the car (English or Roman Urdu) into a list of problems.
 // Uses the AI when it is set up, otherwise simple keyword rules.
 const { extractJson } = require('../llm/json');
+const { componentOf } = require('../rules/repairCosts');
 
 const SYSTEM = `A used-car buyer describes a car's condition in English, Urdu or Roman Urdu. Reply with JSON only:
 {"issues":[{"label":"short English words","severity":"LOW|MEDIUM|HIGH","component":"body part in English, e.g. front left door, rear bumper, or empty"}]}
@@ -44,4 +45,26 @@ async function describeIssues({ llm, text }) {
   return keywordIssues(text);
 }
 
-module.exports = { describeIssues, keywordIssues };
+// The same problem said twice (even in different words) is kept once.
+const KINDS = ['dent', 'scratch', 'crack', 'rust', 'paint', 'broken', 'leak', 'tyre', 'seat', 'engine', 'gear', 'accident', 'brake', 'suspension'];
+const RANK = { LOW: 1, MEDIUM: 2, HIGH: 3 };
+function keyOf(issue) {
+  const label = String(issue.label).toLowerCase().trim();
+  const kind = KINDS.find((k) => new RegExp(`\\b${k}`).test(label)) || label;
+  const c = componentOf(issue);
+  return `${kind}|${c ? [c.end, c.side, c.name].filter(Boolean).join(' ') : ''}`;
+}
+
+// A new update is added to the earlier ones. For a repeated problem the higher severity wins.
+function mergeIssues(before, now) {
+  const all = new Map();
+  for (const i of [...before, ...now]) {
+    const issue = { label: i.label, severity: i.severity, component: i.component };
+    const key = keyOf(issue);
+    const old = all.get(key);
+    if (!old || RANK[issue.severity] > RANK[old.severity]) all.set(key, issue);
+  }
+  return [...all.values()];
+}
+
+module.exports = { describeIssues, keywordIssues, mergeIssues };
