@@ -77,11 +77,11 @@ function computeCondition({ findings = [], priceRange, price }) {
     WITHIN: "The asking price is in line with this car's condition.",
     ABOVE: 'The asking price is higher than the range for this condition. Use the problems you found to ask for a lower price.',
   }[priceVerdict];
-  // Every extra problem point moves the estimate lower inside the band, so a new problem changes the price.
-  const step = { B: points, C: points - 4, D: Math.min(points - 8, 3) }[grade];
-  const position = grade === 'A' ? 0.5 : 0.3 + 0.15 * step; // 0 = top of the band, 1 = bottom
-  const dentOnly = dented && points === 0;
-  const estimate = dentOnly ? round10k(r.mid) : round10k(raw.high - (raw.high - raw.low) * position);
+  // The estimate starts at the middle market price and only goes DOWN as problem points are added.
+  // Only a fully photographed car with no problems (grade A) is placed above the middle.
+  const dentOnly = dented && points === 0; // dents are priced separately, as repair costs
+  const floor = bandFor('D', r).low; // reached at 11 points
+  const estimate = round10k(grade === 'A' ? (r.mid + r.high) / 2 : r.mid - (r.mid - floor) * (Math.min(points, 11) / 11));
   let gradeText = told ? GRADE_TEXT[grade].replace(' in the photos', '') : GRADE_TEXT[grade];
   const marketEstimate = round10k(r.mid);
   let why = explain({ problems: reasons.length, points, grade, estimate, market: marketEstimate });

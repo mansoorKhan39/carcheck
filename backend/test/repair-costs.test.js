@@ -54,3 +54,15 @@ test('a new update is added to the earlier ones, repeats counted once', () => {
   assert.strictEqual(again.length, 2);
   assert.strictEqual(again[0].severity, 'MEDIUM');
 });
+
+test('adding a problem never raises the estimate', () => {
+  for (const [low, mid, high] of [[3100000, 3520000, 3600000], [3000000, 3500000, 4000000], [2000000, 2100000, 3000000]]) {
+    let last = Infinity;
+    for (let n = 0; n <= 12; n += 1) {
+      const issues = Array.from({ length: n }, (_, i) => ({ label: `scratch ${i}`, severity: 'LOW' }));
+      const c = computeCondition({ findings: [f('owner_text', ...issues)], priceRange: { low, mid, high }, price: mid });
+      assert.ok(c.estimate <= last && c.estimate >= c.band.low && c.estimate <= c.band.high);
+      last = c.estimate;
+    }
+  }
+});
