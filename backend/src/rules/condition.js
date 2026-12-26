@@ -47,7 +47,7 @@ function computeCondition({ findings = [], priceRange, price }) {
     let p = 0;
     // dents never lower the price: they are shown as a separate repair cost
     for (const i of f.issues || []) if (!isDent(i)) p += WEIGHT[i.severity] || 1;
-    points += Math.min(p, f.type === 'owner_text' ? 8 : 4); // one photo cannot count for more than 4 points
+    points += Math.min(p, f.type === 'owner_text' ? 30 : 4); // one photo cannot count for more than 4 points
   }
   const told = usable.some((f) => f.type === 'owner_text');
   const photos = findings.filter((f) => f && f.type !== 'owner_text').length;
@@ -80,8 +80,8 @@ function computeCondition({ findings = [], priceRange, price }) {
   // The estimate starts at the middle market price and only goes DOWN as problem points are added.
   // Only a fully photographed car with no problems (grade A) is placed above the middle.
   const dentOnly = dented && points === 0; // dents are priced separately, as repair costs
-  const floor = bandFor('D', r).low; // reached at 11 points
-  const estimate = round10k(grade === 'A' ? (r.mid + r.high) / 2 : r.mid - (r.mid - floor) * (Math.min(points, 11) / 11));
+  const floor = bandFor('D', r).low; // approached, never reached, as points grow
+  const estimate = round10k(grade === 'A' ? (r.mid + r.high) / 2 : r.mid - (r.mid - floor) * (1 - Math.exp(-points / 6.3)));
   let gradeText = told ? GRADE_TEXT[grade].replace(' in the photos', '') : GRADE_TEXT[grade];
   const marketEstimate = round10k(r.mid);
   let why = explain({ problems: reasons.length, points, grade, estimate, market: marketEstimate });
