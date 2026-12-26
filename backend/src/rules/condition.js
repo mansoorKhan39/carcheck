@@ -3,6 +3,7 @@
 // So once we know the condition from the photos, we narrow the range to the matching part of it.
 // This is a rule of thumb, not a measured repair cost: the app says so.
 const { GROUPS, GROUP_NAMES } = require('./shots');
+const { percentFor, MAX_TOTAL } = require('./valueImpact');
 const { buildRepairs, isDent, source: REPAIR_SOURCE } = require('./repairCosts');
 
 const WEIGHT = { HIGH: 3, MEDIUM: 2, LOW: 1 };
@@ -77,18 +78,24 @@ function computeCondition({ findings = [], priceRange, price }) {
     WITHIN: "The asking price is in line with this car's condition.",
     ABOVE: 'The asking price is higher than the range for this condition. Use the problems you found to ask for a lower price.',
   }[priceVerdict];
-  // The estimate starts at the middle market price and only goes DOWN as problem points are added.
+  // Each problem (counted once, dents excluded) takes a share off the middle market price.
   // Only a fully photographed car with no problems (grade A) is placed above the middle.
   const dentOnly = dented && points === 0; // dents are priced separately, as repair costs
-  const floor = bandFor('D', r).low; // approached, never reached, as points grow
-  const estimate = round10k(grade === 'A' ? (r.mid + r.high) / 2 : r.mid - (r.mid - floor) * (1 - Math.exp(-points / 6.3)));
+  const { mergeIssues } = require('../services/describe'); // required here: describe.js also loads the rules folder
+  const counted = mergeIssues([], usable.flatMap((f) => f.issues || []).filter((i) => !isDent(i)));
+  const total = Math.min(MAX_TOTAL, counted.reduce((sum, i) => sum + percentFor(i), 0));
+  const estimate = round10k(grade === 'A' ? (r.mid + r.high) / 2 : r.mid * (1 - total / 100));
+  band.low = Math.min(band.low, estimate);
+  band.high = Math.max(band.high, estimate);
+  const cuts = counted.map((i) => `${i.label} -${lakhText((r.mid * percentFor(i)) / 100)}`).join(', ');
   let gradeText = told ? GRADE_TEXT[grade].replace(' in the photos', '') : GRADE_TEXT[grade];
   const marketEstimate = round10k(r.mid);
   let why = explain({ problems: reasons.length, points, grade, estimate, market: marketEstimate });
   if (dentOnly) {
     gradeText = 'Body damage found: see the repair estimate';
     why = 'Dents are not deducted from the price. See the repair estimate.';
-  } else if (dented) why += ' Dents are not deducted: see the repair estimate.';
+  } else if (cuts) why += ` Estimated effect, not a quote: ${cuts}.`;
+  if (!dentOnly && dented) why += ' Dents are not deducted: see the repair estimate.';
   return { ...base, grade, gradeText, band, estimate, priceVerdict, message, marketEstimate, why };
 }
 

@@ -66,3 +66,12 @@ test('adding a problem never raises the estimate', () => {
     }
   }
 });
+
+test('AI percentages are used within limits, with a backup', () => {
+  const { percentFor } = require('../src/rules/valueImpact');
+  assert.strictEqual(percentFor({ severity: 'HIGH', impactPct: 8 }), 8);
+  assert.strictEqual(percentFor({ severity: 'HIGH', impactPct: 90 }), 10);
+  assert.strictEqual(percentFor({ severity: 'MEDIUM' }), 3);
+  const c = computeCondition({ findings: [f('owner_text', { label: 'gearbox problem', severity: 'HIGH', impactPct: 8 })], priceRange: range, price: 3600000 });
+  assert.strictEqual(c.estimate, 3350000);
+});

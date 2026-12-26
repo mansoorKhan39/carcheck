@@ -36,7 +36,7 @@ Reply with JSON only, in exactly this shape:
  "message": "...",
  "confidence": "HIGH|MEDIUM|LOW",
  "odometerKm": null,
- "issues": [{"label": "${ISSUE_LABELS.join('|')}", "severity": "LOW|MEDIUM|HIGH", "confidence": "HIGH|MEDIUM|LOW", "box_2d": [ymin, xmin, ymax, xmax], "component": "front_bumper|rear_bumper|front_door|rear_door|fender|quarter_panel|bonnet|boot_lid|roof|unknown"}]}
+ "issues": [{"label": "${ISSUE_LABELS.join('|')}", "severity": "LOW|MEDIUM|HIGH", "confidence": "HIGH|MEDIUM|LOW", "box_2d": [ymin, xmin, ymax, xmax], "component": "front_bumper|rear_bumper|front_door|rear_door|fender|quarter_panel|bonnet|boot_lid|roof|unknown", "impactPct": 3}]}\nimpactPct is your estimate of how many percent this one problem lowers the resale value of a used car in Pakistan (0.5 to 10).
 Rules:
 - part: what the photo really shows.
 - quality is RETAKE if the photo shows the wrong part, is too dark, blurry, too far, too close, cut off, or has strong glare. Then retakeReason must be ONE short instruction on how to take it again (for example "Open the bonnet fully and shoot from above"), and issues must be empty.
@@ -96,6 +96,7 @@ async function inspectPhoto({ llm, fields, shot, imageBase64, mime, frames }) {
       const label = ISSUE_LABELS.includes(String(d && d.label)) ? String(d.label) : 'other';
       const issue = { label, severity: up(d && d.severity, ['LOW', 'MEDIUM', 'HIGH'], 'LOW'), confidence: up(d && d.confidence, ['HIGH', 'MEDIUM', 'LOW'], 'LOW') };
       if (d && d.component) issue.component = String(d.component).slice(0, 40);
+      if (d && Number(d.impactPct) > 0) issue.impactPct = Number(d.impactPct);
       const box = isVideo ? null : normalizeBox(d && d.box_2d); // boxes make no sense across the frames of a video
       if (box) issue.box = box;
       issues.push(issue);

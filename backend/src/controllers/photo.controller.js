@@ -47,7 +47,7 @@ exports.inspect = async (req, res) => {
   const id = isExtra ? `extra_${Date.now().toString(36)}` : body.shot;
   const stored = {
     type: id, text: result.message, confidence: result.confidence, status: result.status, quality: result.quality,
-    issues: result.issues.map((i) => ({ label: i.label, severity: i.severity, component: i.component })),
+    issues: result.issues.map((i) => ({ label: i.label, severity: i.severity, component: i.component, impactPct: i.impactPct })),
   };
   if (result.odometerKm) stored.odometerKm = result.odometerKm;
   r.findings = r.findings.filter((f) => f.type !== id);
