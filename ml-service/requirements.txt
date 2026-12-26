@@ -7,3 +7,4 @@ numpy==2.2.6
 pandas==2.3.3
 scipy==1.15.3
 joblib==1.6.0
+xgboost-cpu==3.2.0

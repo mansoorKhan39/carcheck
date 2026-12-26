@@ -1,0 +1,12 @@
+{
+  "source": {
+    "name": "PakWheels",
+    "published": "June 2026",
+    "url": "https://www.pakwheels.com/blog/how-to-fix-car-dent-methods-costs-in-pakistan-and-diy-fixes/",
+    "note": "Approximate workshop prices. They vary by city, car and damage."
+  },
+  "rates": {
+    "minor_dent": { "work": "Minor dent removal", "min": 2000, "max": 8000, "openEnded": false },
+    "panel_dent_paint": { "work": "Panel dent and paint", "min": 8000, "max": 25000, "openEnded": true }
+  }
+}

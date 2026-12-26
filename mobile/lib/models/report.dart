@@ -146,8 +146,33 @@ class Finding {
 }
 
 /// The price for the condition of this car, worked out from the photos.
+/// One problem that changed the price, and where it was seen.
+class PriceReason {
+  const PriceReason(this.part, this.label, this.severity);
+
+  final String part; // a shot id, "extra_..." or "owner_text"
+  final String label;
+  final String severity;
+}
+
+/// Estimated cost of one repair. min and max are null when we have no reliable price.
+class RepairItem {
+  const RepairItem(this.work, this.min, this.max, this.openEnded);
+
+  final String work;
+  final int? min;
+  final int? max;
+  final bool openEnded;
+}
+
 class Condition {
-  Condition({required this.grade, this.gradeText, this.message, this.bandLow, this.bandHigh, this.priceVerdict, this.estimate});
+  Condition({required this.grade, this.gradeText, this.message, this.bandLow, this.bandHigh, this.priceVerdict, this.estimate, this.why, this.reasons = const [], this.repairs = const [], this.repairSource});
+
+  final List<RepairItem> repairs;
+  final String? repairSource; // e.g. "PakWheels, June 2026"
+
+  final String? why; // why the estimate is higher or lower than the market price
+  final List<PriceReason> reasons;
 
   final int? estimate;
 
@@ -170,6 +195,18 @@ class Condition {
       bandHigh: asInt(band['high']),
       priceVerdict: nz(j['priceVerdict']),
       estimate: asInt(j['estimate']),
+      why: nz(j['why']),
+      repairs: [
+        for (final x in (j['repairs'] is List ? j['repairs'] as List : const []))
+          RepairItem(asStr(asMap(x)['work']), asInt(asMap(x)['min']), asInt(asMap(x)['max']), asMap(x)['openEnded'] == true),
+      ],
+      repairSource: nz(asMap(j['repairSource'])['name']) == null
+          ? null
+          : '${asStr(asMap(j['repairSource'])['name'])}, ${asStr(asMap(j['repairSource'])['published'])}',
+      reasons: [
+        for (final x in (j['reasons'] is List ? j['reasons'] as List : const []))
+          PriceReason(asStr(asMap(x)['part']), asStr(asMap(x)['label']), asStr(asMap(x)['severity'])),
+      ],
     );
   }
 }

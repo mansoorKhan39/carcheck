@@ -1,5 +1,6 @@
 """Loads the trained models and answers questions. No web code here, so it is easy to test."""
 import json
+import os
 from pathlib import Path
 
 import joblib
@@ -7,6 +8,7 @@ import numpy as np
 import pandas as pd
 
 from . import config as C
+from .conformal import price_range
 from .features import add_features, anomaly_features, norm_fuel, norm_text, norm_transmission
 from .names import build_index, resolve_names
 
@@ -16,13 +18,21 @@ def _round10k(x):
 
 
 class Predictor:
-    def __init__(self, model_dir=C.MODEL_DIR):
+    def __init__(self, model_dir=C.MODEL_DIR, kind=None):
         d = Path(model_dir)
-        self.point = joblib.load(d / "price_model.joblib")
-        self.low = joblib.load(d / "price_low.joblib")
-        self.high = joblib.load(d / "price_high.joblib")
-        self.iso = joblib.load(d / "anomaly.joblib")
-        self.meta = json.loads((d / "metrics.json").read_text())
+        self.kind = (kind or os.getenv("PRICE_MODEL") or C.DEFAULT_PRICE_MODEL).strip().lower()
+        if self.kind == "xgboost":
+            b = joblib.load(d / C.XGB_BUNDLE)
+            self.point, self.sigma, self.iso, self.calibration = b["point"], b["sigma"], b["anomaly"], b["calibration"]
+            self.meta = json.loads((d / C.XGB_METRICS).read_text())
+        elif self.kind == "random_forest":
+            self.point = joblib.load(d / "price_model.joblib")
+            self.low = joblib.load(d / "price_low.joblib")
+            self.high = joblib.load(d / "price_high.joblib")
+            self.iso = joblib.load(d / "anomaly.joblib")
+            self.meta = json.loads((d / "metrics.json").read_text())
+        else:
+            raise ValueError(f"PRICE_MODEL must be 'xgboost' or 'random_forest', not '{self.kind}'")
         self.index = build_index(self.meta["model_counts"])
 
     def _frame(self, car):
@@ -49,14 +59,22 @@ class Predictor:
     def predict(self, car):
         d = self._frame(car)
         X = d[C.CAT_COLS + C.NUM_COLS]
-        mid = float(np.expm1(self.point.predict(X))[0])
-        lo = float(np.expm1(self.low.predict(X))[0])
-        hi = float(np.expm1(self.high.predict(X))[0])
+        mid_log = self.point.predict(X)
+        mid = float(np.expm1(mid_log)[0])
+        if self.kind == "xgboost":
+            lo, hi = price_range(float(mid_log[0]), lambda: float(self.sigma.predict(X)[0]), self.calibration)
+        else:
+            lo = float(np.expm1(self.low.predict(X))[0])
+            hi = float(np.expm1(self.high.predict(X))[0])
         lo, hi = min(lo, mid, hi), max(hi, mid, lo)
         n = self.meta["model_counts"].get(f"{d['make'][0]}|{d['model'][0]}", 0)
+        confidence = self._confidence(n)
+        shown = _round10k(mid)   # the same number the app uses to explain the LOW label
+        if self.kind == "xgboost" and (shown < C.CHEAP_LIMIT or shown > C.EXPENSIVE_LIMIT):
+            confidence = "LOW"
         return {
-            "fair_low": _round10k(lo), "fair_mid": _round10k(mid), "fair_high": _round10k(hi),
-            "confidence": self._confidence(n),
+            "fair_low": _round10k(lo), "fair_mid": shown, "fair_high": _round10k(hi),
+            "confidence": confidence,
             "matched_make": d["make"][0], "matched_model": d["model"][0],
             "comparable_count": n,
             "known_model": n > 0,

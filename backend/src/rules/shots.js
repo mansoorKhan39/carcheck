@@ -73,9 +73,16 @@ const SHOTS = [
   {
     "id": "interior",
     "section": "Inside",
-    "title": "Front seats and steering wheel",
+    "title": "Front seats",
     "family": "interior",
-    "guide": "Open a rear door and shoot forward: both front seats, the steering wheel and the pedals if you can."
+    "guide": "Open a front door and show both front seats: the covers, cushions and any tears or stains."
+  },
+  {
+    "id": "steering",
+    "section": "Inside",
+    "title": "Steering wheel",
+    "family": "interior",
+    "guide": "Sit in or lean into the driver seat and show the whole steering wheel: the grip, centre cover and buttons."
   },
   {
     "id": "rear_seats",
@@ -154,9 +161,9 @@ const GROUPS = {
   body: { need: 3, shots: ['front', 'rear', 'left', 'right'] },
   engine: { need: 1, shots: ['engine', 'engine_oil'] },
   tyres: { need: 2, shots: ['tyre_fl', 'tyre_fr', 'tyre_rl', 'tyre_rr'] },
-  interior: { need: 1, shots: ['interior', 'rear_seats'] },
+  interior: { need: 1, shots: ['interior', 'steering', 'rear_seats'] },
   dashboard: { need: 1, shots: ['dashboard', 'odometer'] },
 };
-const GROUP_NAMES = { body: 'the outside of the car (3 sides)', engine: 'the engine bay', tyres: 'the tyres (2 or more)', interior: 'the seats and steering wheel', dashboard: 'the dashboard or odometer' };
+const GROUP_NAMES = { body: 'the outside of the car (3 sides)', engine: 'the engine bay', tyres: 'the tyres (2 or more)', interior: 'the seats or steering wheel', dashboard: 'the dashboard or odometer' };
 
 module.exports = { SHOTS, SHOT_BY_ID, EXTRA_SHOT, MAX_PHOTOS, GROUPS, GROUP_NAMES };

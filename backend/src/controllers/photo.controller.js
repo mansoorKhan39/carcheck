@@ -47,7 +47,7 @@ exports.inspect = async (req, res) => {
   const id = isExtra ? `extra_${Date.now().toString(36)}` : body.shot;
   const stored = {
     type: id, text: result.message, confidence: result.confidence, status: result.status, quality: result.quality,
-    issues: result.issues.map((i) => ({ label: i.label, severity: i.severity })),
+    issues: result.issues.map((i) => ({ label: i.label, severity: i.severity, component: i.component })),
   };
   if (result.odometerKm) stored.odometerKm = result.odometerKm;
   r.findings = r.findings.filter((f) => f.type !== id);
@@ -87,4 +87,16 @@ exports.describe = async (req, res) => {
   reprice(r);
   await r.save();
   res.status(201).json({ condition: r.condition });
+};
+
+// POST /reports/:id/reprice -> { condition }
+// Works out the price again from everything already saved (photos and description). No AI call.
+exports.reprice = async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ error: 'NOT_FOUND' });
+  const r = await Report.findOne({ _id: req.params.id, userId: req.user._id });
+  if (!r) return res.status(404).json({ error: 'NOT_FOUND' });
+  if (r.status !== 'DONE') return res.status(409).json({ error: 'REPORT_NOT_READY' });
+  reprice(r);
+  await r.save();
+  res.json({ condition: r.condition });
 };

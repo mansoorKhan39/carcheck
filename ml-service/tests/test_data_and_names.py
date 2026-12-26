@@ -106,7 +106,7 @@ class NameMatching(unittest.TestCase):
 
     def test_a_prefix_inside_a_word_does_not_match(self):
         self.assertFalse(resolve_names("Honda", "Civics", self.index)[2])  # 'civics' is not 'civic'
-
+        
 
 if __name__ == "__main__":
     unittest.main()

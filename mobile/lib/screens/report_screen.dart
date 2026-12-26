@@ -11,6 +11,7 @@ import '../util/format.dart';
 import '../widgets/chunky.dart';
 import '../widgets/common.dart';
 import '../widgets/motion.dart';
+import '../widgets/price_reasons.dart';
 import 'chat_tab.dart';
 import 'photos_tab.dart';
 
@@ -274,10 +275,21 @@ class _SummaryTabState extends State<SummaryTab> {
     }
     setState(() => _sending = true);
     try {
-      await context.read<ApiClient>().post('/reports/${widget.report.id}/describe',
+      final before = widget.report.condition?.estimate;
+      final res = await context.read<ApiClient>().post('/reports/${widget.report.id}/describe',
           body: {'text': text}, timeout: const Duration(seconds: 60));
+      final after = asInt(asMap(res['condition'])['estimate']);
       widget.onDescribed?.call();
       _describe.clear();
+      final String note;
+      if (after == null) {
+        note = 'Condition saved. No price is available for this car.';
+      } else if (after == before) {
+        note = 'Condition saved. The estimate is still ${lakh(after)}.';
+      } else {
+        note = 'Condition saved. New estimate: ${lakh(after)}.';
+      }
+      messenger.showSnackBar(SnackBar(content: Text(note)));
     } catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(friendlyError(e))));
     }
@@ -288,6 +300,7 @@ class _SummaryTabState extends State<SummaryTab> {
   Widget _describeCard(BuildContext context, bool done) {
     final p = Pal.of(context);
     final tabs = DefaultTabController.maybeOf(context);
+    final told = widget.report.findings.where((f) => f.type == 'owner_text').toList();
     return ChunkyCard(
       padding: const EdgeInsets.all(20),
       child: Column(
@@ -297,6 +310,17 @@ class _SummaryTabState extends State<SummaryTab> {
           const SizedBox(height: 6),
           Text('Explain the condition of the car, add photos, or both.',
               style: TextStyle(color: p.muted, fontWeight: FontWeight.w600, height: 1.4)),
+          if (told.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Text('Your last update: "${told.last.text}"', style: const TextStyle(fontWeight: FontWeight.w700, height: 1.4)),
+            const SizedBox(height: 4),
+            Text(
+              told.last.issues.isEmpty
+                  ? 'No problems found in this text.'
+                  : 'Problems found: ${told.last.issues.map((i) => i.label).join(', ')}',
+              style: TextStyle(color: p.muted, height: 1.4),
+            ),
+          ],
           const SizedBox(height: 12),
           TextField(
             controller: _describe,
@@ -396,7 +420,8 @@ class _SummaryTabState extends State<SummaryTab> {
     final p = Pal.of(context);
     final c = widget.report.condition;
     final tabs = DefaultTabController.maybeOf(context);
-    if (c == null || !c.hasPrice) return const SizedBox.shrink();
+    if (c == null || (!c.hasPrice && c.repairs.isEmpty)) return const SizedBox.shrink();
+    if (!c.hasPrice) return ChunkyCard(padding: const EdgeInsets.all(20), child: RepairCosts(condition: c, marketValue: widget.report.priceMid));
     final verdict = c.priceVerdict;
     final color = verdict == 'ABOVE' ? p.orange : (verdict == 'BELOW' ? p.blue : p.green);
     return ChunkyCard(
@@ -426,6 +451,10 @@ class _SummaryTabState extends State<SummaryTab> {
             child: Text(c.message ?? '', style: const TextStyle(fontWeight: FontWeight.w700, height: 1.35)),
           ),
           const SizedBox(height: 8),
+          PriceReasons(condition: c),
+          const SizedBox(height: 10),
+          RepairCosts(condition: c, marketValue: widget.report.priceMid),
+          const SizedBox(height: 8),
           Text('A rule of thumb from the photos, not a repair quote.', style: TextStyle(color: p.muted, fontSize: 12)),
         ],
       ),
@@ -441,7 +470,7 @@ class _SummaryTabState extends State<SummaryTab> {
       ['engine', 'engine_oil', 'video_coldstart'],
       ['tyre_fl', 'tyre_fr', 'tyre_rl', 'tyre_rr'],
       ['front', 'rear', 'left', 'right', 'boot', 'underbody', 'video_walkaround'],
-      ['interior', 'rear_seats'],
+      ['interior', 'steering', 'rear_seats'],
       ['dashboard', 'odometer', 'video_dashboard'],
     ];
 
@@ -642,7 +671,13 @@ class _SummaryTabState extends State<SummaryTab> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (!refined && low != null && high != null) ...[
-              const _Label('Price range for this car'),
+              if (mid != null) ...[
+                const _Label('Estimated market price'),
+                const SizedBox(height: 4),
+                Text(lakh(mid), style: displayStyle(42, p.text, spacing: 0)),
+                const SizedBox(height: 14),
+              ],
+              const _Label('Illustrative prediction range'),
               const SizedBox(height: 4),
               Text('${lakh(low)} to ${lakh(high)}', style: displayStyle(32, p.text, spacing: 0)),
               const SizedBox(height: 8),
@@ -671,7 +706,7 @@ class _SummaryTabState extends State<SummaryTab> {
               Text('Market range: ${pkr(low)} to ${pkr(high)}', style: const TextStyle(fontWeight: FontWeight.w700)),
               const SizedBox(height: 4),
               Text(
-                'About 8 in 10 similar cars are priced inside this range. It is wide because it covers cars in every condition. Explain the condition or add photos to narrow it.',
+                'The range aims to contain about 8 in 10 listing prices, measured on past data. It is not a promise for this car. Explain the condition or add photos for a condition price.',
                 style: TextStyle(color: p.muted, fontSize: 13, height: 1.35),
               ),
             ],
@@ -728,13 +763,23 @@ class _SummaryTabState extends State<SummaryTab> {
         ChunkyCard(
           color: p.peach,
           hardShadow: false,
-          child: const Text(
-            'We are unsure about this price: there are few similar listings. Treat the range as a rough guide.',
-            style: TextStyle(fontWeight: FontWeight.w700),
+          child: Text(
+            _lowConfidenceReason(mid),
+            style: const TextStyle(fontWeight: FontWeight.w700),
           ),
         ),
       ],
     ];
+  }
+
+  String _lowConfidenceReason(int? mid) {
+    if (mid != null && mid < 750000) {
+      return 'This estimate has greater uncertainty because lower-priced vehicles showed weaker calibration in testing.';
+    }
+    if (mid != null && mid > 10000000) {
+      return 'This estimate has greater uncertainty: very expensive vehicles had larger errors, so the range is wider.';
+    }
+    return 'We are unsure about this price: there are few similar listings. Treat the range as a rough guide.';
   }
 
   List<Widget> _rightColumn(BuildContext context) {

@@ -67,7 +67,12 @@ function finalizeSummary({ text, state }) {
   }
   if (!body) body = templateBody(state);
   let out = `${headline} ${body}`;
-  if (p.confidence === 'LOW') out += ' I am unsure about the price: there are too few similar listings, so treat the range as a rough guide.';
+  if (p.confidence === 'LOW') {
+    let why = 'there are too few similar listings';
+    if (p.fair_mid < 750000) why = 'lower-priced cars showed weaker reliability in testing';
+    else if (p.fair_mid > 10000000) why = 'very expensive cars have larger errors and a wider range';
+    out += ` I am unsure about the price: ${why}, so treat the range as a rough guide.`;
+  }
   if (!/mechanic|inspection/i.test(out)) out += ' Get a mechanic or inspection centre to check the car before payment.';
   return { text: out, source };
 }

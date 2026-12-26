@@ -1,0 +1,96 @@
+== ML tests, PRICE_MODEL=xgboost
+test_a_prefix_inside_a_word_does_not_match (test_data_and_names.NameMatching) ... ok
+test_exact_match (test_data_and_names.NameMatching) ... ok
+test_longest_known_name_wins (test_data_and_names.NameMatching) ... ok
+test_make_variants (test_data_and_names.NameMatching) ... ok
+test_unknown_stays_unknown (test_data_and_names.NameMatching) ... ok
+test_user_typed_less_than_the_data_has (test_data_and_names.NameMatching) ... ok
+test_user_typed_more_than_the_data_has (test_data_and_names.NameMatching) ... ok
+test_small_groups_are_left_alone (test_data_and_names.PriceTypoFilter) ... ok
+test_typo_prices_inside_a_big_group_are_dropped (test_data_and_names.PriceTypoFilter) ... ok
+test_bad_engine_size_is_blanked_not_the_row (test_data_and_names.RealFormatCleaning) ... ok
+test_exact_duplicates_are_collapsed (test_data_and_names.RealFormatCleaning) ... ok
+test_float_noise_in_price_is_removed (test_data_and_names.RealFormatCleaning) ... ok
+test_make_year_and_registered_city_headers_are_recognised (test_data_and_names.RealFormatCleaning) ... ok
+test_old_car_with_150_km_is_dropped_but_new_2021_car_with_5_km_is_kept (test_data_and_names.RealFormatCleaning) ... ok
+test_same_file_collected_in_2026_would_drop_the_5km_2021_car_as_implausible (test_data_and_names.RealFormatCleaning) ... ok
+test_source_year_is_stored (test_data_and_names.RealFormatCleaning) ... ok
+test_truncated_model_names_stay_as_in_the_data (test_data_and_names.RealFormatCleaning) ... ok
+test_numbers (test_pipeline.CleaningTests) ... ok
+test_price_formats (test_pipeline.CleaningTests) ... ok
+test_fair_listing_not_flagged_by_rules (test_pipeline.PredictorTests) ... ok
+test_listing_style_names_match_the_training_names (test_pipeline.PredictorTests) ... ok
+test_older_car_is_cheaper (test_pipeline.PredictorTests) ... ok
+test_range_is_ordered (test_pipeline.PredictorTests) ... ok
+test_too_low_mileage_flagged (test_pipeline.PredictorTests) ... ok
+test_unknown_model_is_low_confidence (test_pipeline.PredictorTests) ... ok
+test_very_cheap_listing_is_flagged_with_real_evidence (test_pipeline.PredictorTests) ... ok
+test_bad_requests_are_still_rejected (test_xgb_service.Api) ... ok
+test_endpoints (test_xgb_service.Api) ... ok
+test_15_to_30_lakh (test_xgb_service.BandRouting) ... ok
+test_30_to_50_lakh (test_xgb_service.BandRouting) ... ok
+test_50_to_100_lakh (test_xgb_service.BandRouting) ... ok
+test_over_100_lakh (test_xgb_service.BandRouting) ... ok
+test_switch_point (test_xgb_service.BandRouting) ... ok
+test_under_15_lakh (test_xgb_service.BandRouting) ... ok
+test_under_7_5_lakh_uses_variable_width (test_xgb_service.BandRouting) ... ok
+test_environment_variable_switches_model (test_xgb_service.RealModels) ... ok
+test_extreme_asking_prices (test_xgb_service.RealModels) ... ok
+test_missing_optional_features (test_xgb_service.RealModels) ... ok
+test_old_and_new_answers_have_the_same_shape (test_xgb_service.RealModels) ... ok
+test_one_real_car_in_every_band (test_xgb_service.RealModels) ... ok
+test_unusual_and_extreme_inputs_keep_bounds_ordered (test_xgb_service.RealModels) ... ok
+Ran 41 tests in 3.740s
+OK
+== ML tests, PRICE_MODEL=random_forest
+test_a_prefix_inside_a_word_does_not_match (test_data_and_names.NameMatching) ... ok
+test_exact_match (test_data_and_names.NameMatching) ... ok
+test_longest_known_name_wins (test_data_and_names.NameMatching) ... ok
+test_make_variants (test_data_and_names.NameMatching) ... ok
+test_unknown_stays_unknown (test_data_and_names.NameMatching) ... ok
+test_user_typed_less_than_the_data_has (test_data_and_names.NameMatching) ... ok
+test_user_typed_more_than_the_data_has (test_data_and_names.NameMatching) ... ok
+test_small_groups_are_left_alone (test_data_and_names.PriceTypoFilter) ... ok
+test_typo_prices_inside_a_big_group_are_dropped (test_data_and_names.PriceTypoFilter) ... ok
+test_bad_engine_size_is_blanked_not_the_row (test_data_and_names.RealFormatCleaning) ... ok
+test_exact_duplicates_are_collapsed (test_data_and_names.RealFormatCleaning) ... ok
+test_float_noise_in_price_is_removed (test_data_and_names.RealFormatCleaning) ... ok
+test_make_year_and_registered_city_headers_are_recognised (test_data_and_names.RealFormatCleaning) ... ok
+test_old_car_with_150_km_is_dropped_but_new_2021_car_with_5_km_is_kept (test_data_and_names.RealFormatCleaning) ... ok
+test_same_file_collected_in_2026_would_drop_the_5km_2021_car_as_implausible (test_data_and_names.RealFormatCleaning) ... ok
+test_source_year_is_stored (test_data_and_names.RealFormatCleaning) ... ok
+test_truncated_model_names_stay_as_in_the_data (test_data_and_names.RealFormatCleaning) ... ok
+test_numbers (test_pipeline.CleaningTests) ... ok
+test_price_formats (test_pipeline.CleaningTests) ... ok
+test_fair_listing_not_flagged_by_rules (test_pipeline.PredictorTests) ... ok
+test_listing_style_names_match_the_training_names (test_pipeline.PredictorTests) ... ok
+test_older_car_is_cheaper (test_pipeline.PredictorTests) ... ok
+test_range_is_ordered (test_pipeline.PredictorTests) ... ok
+test_too_low_mileage_flagged (test_pipeline.PredictorTests) ... ok
+test_unknown_model_is_low_confidence (test_pipeline.PredictorTests) ... ok
+test_very_cheap_listing_is_flagged_with_real_evidence (test_pipeline.PredictorTests) ... ok
+test_bad_requests_are_still_rejected (test_xgb_service.Api) ... ok
+test_endpoints (test_xgb_service.Api) ... ok
+test_15_to_30_lakh (test_xgb_service.BandRouting) ... ok
+test_30_to_50_lakh (test_xgb_service.BandRouting) ... ok
+test_50_to_100_lakh (test_xgb_service.BandRouting) ... ok
+test_over_100_lakh (test_xgb_service.BandRouting) ... ok
+test_switch_point (test_xgb_service.BandRouting) ... ok
+test_under_15_lakh (test_xgb_service.BandRouting) ... ok
+test_under_7_5_lakh_uses_variable_width (test_xgb_service.BandRouting) ... ok
+test_environment_variable_switches_model (test_xgb_service.RealModels) ... ok
+test_extreme_asking_prices (test_xgb_service.RealModels) ... ok
+test_missing_optional_features (test_xgb_service.RealModels) ... ok
+test_old_and_new_answers_have_the_same_shape (test_xgb_service.RealModels) ... ok
+test_one_real_car_in_every_band (test_xgb_service.RealModels) ... ok
+test_unusual_and_extreme_inputs_keep_bounds_ordered (test_xgb_service.RealModels) ... ok
+Ran 41 tests in 5.093s
+OK
+== Backend (2 failures also happen without any of these changes)
+not ok 129 - NCP cars: a low price is not a flag and not suspicious; normal cars keep the old behaviour
+not ok 130 - Roman Pashto draft is kept when it passes the checks and dropped when it does not
+# tests 130
+# pass 128
+# fail 2
+== Backend -> ML service over HTTP: predict and anomaly worked with both models
+== Flutter: NOT compiled or tested (no Flutter SDK here)

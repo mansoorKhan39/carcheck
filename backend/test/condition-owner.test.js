@@ -24,11 +24,11 @@ test('all parts covered and nothing wrong gives grade A; the price is compared w
   assert.strictEqual(computeCondition({ findings: fullSet(), priceRange: range, price: 3000000 }).priceVerdict, 'BELOW');
 });
 test('problems lower the grade and the band', () => {
-  const some = computeCondition({ findings: fullSet({ front: [{ label: 'dent', severity: 'MEDIUM' }], engine: [{ label: 'oil_leak', severity: 'HIGH' }] }), priceRange: range, price: 4300000 });
+  const some = computeCondition({ findings: fullSet({ front: [{ label: 'scratch', severity: 'MEDIUM' }], engine: [{ label: 'oil_leak', severity: 'HIGH' }] }), priceRange: range, price: 4300000 });
   assert.strictEqual(some.grade, 'C'); // 2 + 3 = 5 points
   assert.ok(some.band.high <= 4300000);
-  assert.strictEqual(computeCondition({ findings: fullSet({ front: [{ label: 'dent', severity: 'MEDIUM' }], engine: [{ label: 'oil_leak', severity: 'HIGH' }] }), priceRange: range, price: 4600000 }).priceVerdict, 'ABOVE');
-  const bad = computeCondition({ findings: fullSet({ front: [{ label: 'dent', severity: 'HIGH' }, { label: 'rust', severity: 'HIGH' }], rear: [{ label: 'dent', severity: 'HIGH' }], engine: [{ label: 'oil_leak', severity: 'HIGH' }] }), priceRange: range, price: 4300000 });
+  assert.strictEqual(computeCondition({ findings: fullSet({ front: [{ label: 'scratch', severity: 'MEDIUM' }], engine: [{ label: 'oil_leak', severity: 'HIGH' }] }), priceRange: range, price: 4600000 }).priceVerdict, 'ABOVE');
+  const bad = computeCondition({ findings: fullSet({ front: [{ label: 'scratch', severity: 'HIGH' }, { label: 'rust', severity: 'HIGH' }], rear: [{ label: 'scratch', severity: 'HIGH' }], engine: [{ label: 'oil_leak', severity: 'HIGH' }] }), priceRange: range, price: 4300000 });
   assert.strictEqual(bad.grade, 'D');
 });
 test('not enough clear photos: no condition price and the message says what is missing', () => {

@@ -36,7 +36,7 @@ const reportSchema = new mongoose.Schema(
     negotiation: { target: Number, walkAway: Number, flagDiscount: Number, note: String, script: String, walkAwayReason: String },
     findings: [{
       type: { type: String }, text: String, confidence: String, status: String, quality: String, odometerKm: Number,
-      issues: [{ label: String, severity: String, _id: false }],
+      issues: [{ label: String, severity: String, component: String, _id: false }],
     }],
     condition: mongoose.Schema.Types.Mixed, // price for the car's condition, computed from the photos
   },

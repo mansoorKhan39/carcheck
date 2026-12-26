@@ -33,6 +33,14 @@ MILEAGE_MAX = 1_000_000
 YEAR_MIN, YEAR_MAX = 1990, REF_YEAR + 1
 ENGINE_CC_MIN, ENGINE_CC_MAX = 600, 6000
 
+# --- Which price model is served ----------------------------------------------------
+# "xgboost" (default) or "random_forest" (rollback). Set the PRICE_MODEL environment variable.
+DEFAULT_PRICE_MODEL = "xgboost"
+XGB_BUNDLE = "xgb_bundle.joblib"
+XGB_METRICS = "metrics_xgb.json"
+CHEAP_LIMIT = 750_000          # estimates below this: variable-width range, LOW confidence
+EXPENSIVE_LIMIT = 10_000_000   # estimates above this (1 crore): LOW confidence
+
 # Price range model: 10th and 90th percentile => intended 80% range.
 QUANTILE_LOW, QUANTILE_HIGH = 0.10, 0.90
 

@@ -7,10 +7,10 @@ const { extractJson } = require('../llm/json');
 const { guardText } = require('../agent/guard');
 const { llmError } = require('../llm/errors');
 
-const PARTS = ['front', 'rear', 'left', 'right', 'engine', 'tyre', 'interior', 'dashboard', 'odometer', 'boot', 'underbody', 'plate', 'other'];
+const PARTS = ['front', 'rear', 'left', 'right', 'engine', 'tyre', 'interior', 'steering', 'dashboard', 'odometer', 'boot', 'underbody', 'plate', 'other'];
 const FAMILY_OF_PART = {
   front: 'exterior', rear: 'exterior', left: 'exterior', right: 'exterior', engine: 'engine', tyre: 'tyre',
-  interior: 'interior', dashboard: 'dashboard', odometer: 'dashboard', boot: 'boot', underbody: 'underbody', plate: 'plate', other: 'other',
+  interior: 'interior', steering: 'interior', dashboard: 'dashboard', odometer: 'dashboard', boot: 'boot', underbody: 'underbody', plate: 'plate', other: 'other',
 };
 const FAMILY_NAME = {
   exterior: 'the outside of the car', engine: 'an engine', tyre: 'a tyre', interior: 'the inside of the car', dashboard: 'a dashboard',
@@ -30,13 +30,13 @@ function systemPrompt(shot, frameCount = 1) {
   return `You help a used-car buyer in Pakistan check ONE photo of a car. The buyer was asked to take this photo: "${shot.title}". They were told: ${shot.guide}${video}
 Reply with JSON only, in exactly this shape:
 {"isPersonalDocument": false,
- "part": "front|rear|left|right|engine|tyre|interior|dashboard|odometer|boot|underbody|plate|other",
+ "part": "front|rear|left|right|engine|tyre|interior|steering|dashboard|odometer|boot|underbody|plate|other",
  "quality": "GOOD|RETAKE",
  "retakeReason": "",
  "message": "...",
  "confidence": "HIGH|MEDIUM|LOW",
  "odometerKm": null,
- "issues": [{"label": "${ISSUE_LABELS.join('|')}", "severity": "LOW|MEDIUM|HIGH", "confidence": "HIGH|MEDIUM|LOW", "box_2d": [ymin, xmin, ymax, xmax]}]}
+ "issues": [{"label": "${ISSUE_LABELS.join('|')}", "severity": "LOW|MEDIUM|HIGH", "confidence": "HIGH|MEDIUM|LOW", "box_2d": [ymin, xmin, ymax, xmax], "component": "front_bumper|rear_bumper|front_door|rear_door|fender|quarter_panel|bonnet|boot_lid|roof|unknown"}]}
 Rules:
 - part: what the photo really shows.
 - quality is RETAKE if the photo shows the wrong part, is too dark, blurry, too far, too close, cut off, or has strong glare. Then retakeReason must be ONE short instruction on how to take it again (for example "Open the bonnet fully and shoot from above"), and issues must be empty.
@@ -79,7 +79,7 @@ async function inspectPhoto({ llm, fields, shot, imageBase64, mime, frames }) {
   let retakeReason = guardText(String(out.retakeReason || '')).text.slice(0, 240);
 
   // The wrong part was photographed: ask for a new photo.
-  if (!isVideo && shot.family !== 'any' && seenFamily !== 'other' && seenFamily !== shot.family) {
+  if (!isVideo && shot.family !== 'any' && seenFamily !== 'other' && seenFamily !== shot.family && !(shot.id === 'steering' && seenFamily === 'dashboard')) {
     quality = 'RETAKE';
     retakeReason = `This looks like ${FAMILY_NAME[seenFamily] || 'something else'}, not "${shot.title.toLowerCase()}". ${shot.guide}`;
   }
@@ -95,6 +95,7 @@ async function inspectPhoto({ llm, fields, shot, imageBase64, mime, frames }) {
       if (issues.length >= MAX_ISSUES) break;
       const label = ISSUE_LABELS.includes(String(d && d.label)) ? String(d.label) : 'other';
       const issue = { label, severity: up(d && d.severity, ['LOW', 'MEDIUM', 'HIGH'], 'LOW'), confidence: up(d && d.confidence, ['HIGH', 'MEDIUM', 'LOW'], 'LOW') };
+      if (d && d.component) issue.component = String(d.component).slice(0, 40);
       const box = isVideo ? null : normalizeBox(d && d.box_2d); // boxes make no sense across the frames of a video
       if (box) issue.box = box;
       issues.push(issue);

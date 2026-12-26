@@ -18,6 +18,7 @@ import '../widgets/chunky.dart';
 import '../widgets/common.dart';
 import '../widgets/damage_overlay.dart';
 import '../widgets/motion.dart';
+import '../widgets/price_reasons.dart';
 
 /// The last upload for one shot, kept on the phone so the AI's boxes can be drawn on the photo.
 class _Fresh {
@@ -48,6 +49,8 @@ class _PhotosTabState extends State<PhotosTab> with AutomaticKeepAliveClientMixi
   final Map<String, String> _errors = {};
   late Condition? _condition = widget.report.condition;
   String? _busy;
+  bool _pricing = false;
+  late int? _seenEstimate = widget.report.condition?.estimate; // what the buyer saw last
 
   @override
   bool get wantKeepAlive => true;
@@ -335,6 +338,71 @@ class _PhotosTabState extends State<PhotosTab> with AutomaticKeepAliveClientMixi
     );
   }
 
+  /// The "Get new estimate" button: recalculates from the saved photos and shows the price with its reasons.
+  Future<void> _newEstimate() async {
+    final api = context.read<ApiClient>();
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _pricing = true);
+    try {
+      final r = await api.post('/reports/${widget.report.id}/reprice', timeout: const Duration(seconds: 60));
+      if (!mounted) return;
+      final c = Condition.fromJson(asMap(r['condition']));
+      final before = _seenEstimate;
+      setState(() {
+        _condition = c;
+        _seenEstimate = c.estimate;
+        _pricing = false;
+      });
+      widget.onChanged?.call();
+      _showEstimate(c, before);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _pricing = false);
+      messenger.showSnackBar(SnackBar(content: Text(friendlyError(e))));
+    }
+  }
+
+  void _showEstimate(Condition c, int? before) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) {
+        final p = Pal.of(ctx);
+        final now = c.estimate;
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: ChunkyCard(
+              padding: const EdgeInsets.all(18),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('New estimate', style: TextStyle(color: p.muted, fontWeight: FontWeight.w700)),
+                    const SizedBox(height: 4),
+                    if (now != null) ...[
+                      Text(lakh(now), style: displayStyle(36, p.text, spacing: 0)),
+                      if (before != null && before != now) Text('Before: ${lakh(before)}', style: TextStyle(color: p.muted)),
+                    ] else
+                      Text(c.message ?? 'Add more clear photos to get an estimate.', style: const TextStyle(fontWeight: FontWeight.w700)),
+                    const SizedBox(height: 12),
+                    PriceReasons(condition: c),
+                    const SizedBox(height: 10),
+                    RepairCosts(condition: c, marketValue: widget.report.priceMid),
+                    const SizedBox(height: 14),
+                    ChunkyButton(label: 'Done', compact: true, onPressed: () => Navigator.pop(ctx)),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   Widget _issueRow(int i, FindingIssue issue) {
     final c = damageColor(issue.severity);
     return Padding(
@@ -372,6 +440,10 @@ class _PhotosTabState extends State<PhotosTab> with AutomaticKeepAliveClientMixi
               c?.message ?? "Take the photos below. When enough of them are clear, you will see a price range for this car's condition here.",
               style: TextStyle(color: p.muted, fontWeight: FontWeight.w600, height: 1.4),
             ),
+            if (c != null) ...[
+              const SizedBox(height: 10),
+              RepairCosts(condition: c, marketValue: widget.report.priceMid),
+            ],
           ],
         ),
       );
@@ -393,6 +465,10 @@ class _PhotosTabState extends State<PhotosTab> with AutomaticKeepAliveClientMixi
           Text('${pkr(c.bandLow!)} to ${pkr(c.bandHigh!)}', style: TextStyle(color: p.muted, fontWeight: FontWeight.w600)),
           const SizedBox(height: 10),
           Text(c.message ?? '', style: const TextStyle(fontWeight: FontWeight.w600, height: 1.4)),
+          const SizedBox(height: 10),
+          PriceReasons(condition: c),
+          const SizedBox(height: 10),
+          RepairCosts(condition: c, marketValue: widget.report.priceMid),
           const SizedBox(height: 8),
           Text('A rule of thumb from your photos, not a repair quote. More clear photos make it more reliable.', style: TextStyle(color: p.muted, fontSize: 12, height: 1.35)),
         ],
@@ -487,6 +563,15 @@ class _PhotosTabState extends State<PhotosTab> with AutomaticKeepAliveClientMixi
             ),
             const SizedBox(height: 14),
             _conditionCard(p),
+            if (_count > 0) ...[
+              const SizedBox(height: 10),
+              ChunkyButton(
+                label: _pricing ? 'Calculating...' : 'Get new estimate',
+                icon: Icons.refresh_rounded,
+                compact: true,
+                onPressed: (_busy != null || _pricing) ? null : _newEstimate,
+              ),
+            ],
             for (final section in sections) ...[
               SectionTitle(section),
               for (final s in kShots.where((x) => x.section == section)) ...[

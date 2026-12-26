@@ -1,0 +1,46 @@
+{
+ "cars": 1500,
+ "note": "sample of dataset rows; not an accuracy test (both models saw many of them)",
+ "estimate_difference_pct": {
+  "median": 3.2258064516129004,
+  "p90": 11.066229890173188,
+  "over_20pct_cars": 53
+ },
+ "confidence": {
+  "old": {
+   "HIGH": 1277,
+   "LOW": 79,
+   "MEDIUM": 144
+  },
+  "new": {
+   "HIGH": 1168,
+   "LOW": 212,
+   "MEDIUM": 120
+  }
+ },
+ "verdict": {
+  "old": {
+   "FAIR": 1299,
+   "GOOD_DEAL": 145,
+   "OVERPRICED": 47,
+   "SUSPICIOUS": 9
+  },
+  "new": {
+   "FAIR": 1368,
+   "GOOD_DEAL": 76,
+   "SUSPICIOUS": 16,
+   "OVERPRICED": 40
+  },
+  "changed": 200,
+  "changes": {
+   "FAIR->GOOD_DEAL": 34,
+   "GOOD_DEAL->SUSPICIOUS": 8,
+   "GOOD_DEAL->FAIR": 96,
+   "OVERPRICED->FAIR": 29,
+   "FAIR->OVERPRICED": 22,
+   "SUSPICIOUS->FAIR": 5,
+   "SUSPICIOUS->GOOD_DEAL": 1,
+   "FAIR->SUSPICIOUS": 5
+  }
+ }
+}
