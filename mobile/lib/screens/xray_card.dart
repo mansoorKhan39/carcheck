@@ -207,7 +207,7 @@ class _XrayCardState extends State<XrayCard> {
           const SizedBox(height: 14),
           if (_bytes != null) ...[
             ClipRRect(
-              borderRadius: BorderRadius.circular(18),
+              borderRadius: BorderRadius.circular(12),
               child: AspectRatio(
                 aspectRatio: _aspect,
                 child: Stack(
@@ -295,7 +295,7 @@ class _BoxPainter extends CustomPainter {
       )..layout();
       final top = rect.top >= 20 ? rect.top - 20 : rect.top;
       final badge = Rect.fromLTWH(rect.left, top, number.width + 12, 20);
-      canvas.drawRRect(RRect.fromRectAndRadius(badge, const Radius.circular(10)), Paint()..color = c);
+      canvas.drawRRect(RRect.fromRectAndRadius(badge, const Radius.circular(8)), Paint()..color = c);
       number.paint(canvas, Offset(badge.left + 6, badge.top + math.max(0, (20 - number.height) / 2)));
     }
   }

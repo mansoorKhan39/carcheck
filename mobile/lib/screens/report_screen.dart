@@ -128,13 +128,13 @@ class _Tabs extends StatelessWidget {
                 indicatorSize: TabBarIndicatorSize.tab,
                 indicator: BoxDecoration(
                   color: Colors.white,
-                  borderRadius: BorderRadius.circular(30),
+                  borderRadius: BorderRadius.circular(16),
                 ),
                 labelColor: const Color(0xFF0B0B0C),
                 unselectedLabelColor: p.muted,
                 labelStyle: const TextStyle(fontWeight: FontWeight.w700),
                 unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w600),
-                splashBorderRadius: BorderRadius.circular(30),
+                splashBorderRadius: BorderRadius.circular(16),
                 padding: EdgeInsets.zero,
                 labelPadding: const EdgeInsets.symmetric(horizontal: 4),
                 tabs: [
@@ -465,7 +465,7 @@ class _SummaryTabState extends State<SummaryTab> {
           const SizedBox(height: 12),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            decoration: BoxDecoration(color: tint(color, p.surface, 28), borderRadius: BorderRadius.circular(14)),
+            decoration: BoxDecoration(color: tint(color, p.surface, 28), borderRadius: BorderRadius.circular(12)),
             child: Text(c.message ?? '', style: const TextStyle(fontWeight: FontWeight.w700, height: 1.35)),
           ),
           const SizedBox(height: 8),
@@ -615,7 +615,7 @@ class _SummaryTabState extends State<SummaryTab> {
     }
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(color: tint(color, p.surface, 28), borderRadius: BorderRadius.circular(14)),
+      decoration: BoxDecoration(color: tint(color, p.surface, 28), borderRadius: BorderRadius.circular(12)),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -741,7 +741,7 @@ class _SummaryTabState extends State<SummaryTab> {
           children: [
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
-              decoration: BoxDecoration(color: style.color, borderRadius: BorderRadius.circular(30)),
+              decoration: BoxDecoration(color: style.color, borderRadius: BorderRadius.circular(16)),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -1019,7 +1019,7 @@ class _ChecklistTabState extends State<ChecklistTab> {
             height: 20,
             decoration: BoxDecoration(
               color: p.soft,
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(8),
               border: Border.all(color: p.border, width: 1),
             ),
             child: ClipRRect(

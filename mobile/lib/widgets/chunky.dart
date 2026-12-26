@@ -25,7 +25,7 @@ class ChunkyCard extends StatelessWidget {
     this.padding = const EdgeInsets.all(16),
     this.onTap,
     this.hardShadow = true,
-    this.radius = 28,
+    this.radius = 16,
     this.glow,
   });
 
@@ -44,48 +44,17 @@ class ChunkyCard extends StatelessWidget {
       borderRadius: BorderRadius.circular(radius),
       side: BorderSide(color: p.border, width: 1),
     );
-    // On the dark theme a plain card is "glass": a faint white gradient over the page background.
-    final glass = color == null && Theme.of(context).brightness == Brightness.dark;
     Widget inner = InkWell(
           onTap: onTap,
-          child: glow == null
-              ? Padding(padding: padding, child: child)
-              : Stack(
-                  children: [
-                    Positioned.fill(
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          gradient: RadialGradient(
-                            center: const Alignment(1.05, 1.15),
-                            radius: 1.1,
-                            colors: [glow!.withAlpha(75), Colors.transparent],
-                          ),
-                        ),
-                      ),
-                    ),
-                    Padding(padding: padding, child: child),
-                  ],
-                ),
+          child: Padding(padding: padding, child: child),
         );
-    if (glass) {
-      inner = Ink(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [Color(0x2AFFFFFF), Color(0x0AFFFFFF)],
-          ),
-        ),
-        child: inner,
-      );
-    }
     return Container(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(radius),
         boxShadow: hardShadow ? [BoxShadow(color: p.shadow, offset: const Offset(0, 6), blurRadius: 18)] : null,
       ),
       child: Material(
-        color: glass ? Colors.transparent : (color ?? p.surface),
+        color: color ?? p.surface,
         shape: shape,
         clipBehavior: Clip.antiAlias,
         child: inner,
@@ -174,7 +143,7 @@ class _ChunkyButtonState extends State<ChunkyButton> {
           padding: EdgeInsets.symmetric(horizontal: widget.compact ? 16 : 24, vertical: 10),
           decoration: BoxDecoration(
             color: fill,
-            borderRadius: BorderRadius.circular(40),
+            borderRadius: BorderRadius.circular(16),
             border: Border.all(color: (enabled && fill != p.surface) ? fill : p.border, width: 1),
             boxShadow: null,
           ),
@@ -214,7 +183,7 @@ class ChunkyChip extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
           decoration: BoxDecoration(
             color: fill,
-            borderRadius: BorderRadius.circular(22),
+            borderRadius: BorderRadius.circular(12),
             border: Border.all(color: p.border, width: 1),
             boxShadow: null,
           ),
@@ -253,7 +222,7 @@ class ChunkyToggle<T> extends StatelessWidget {
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
         color: p.surface,
-        borderRadius: BorderRadius.circular(30),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(color: p.border, width: 1),
       ),
       child: Row(
@@ -274,7 +243,7 @@ class ChunkyToggle<T> extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
                     decoration: BoxDecoration(
                       color: values[i] == selected ? p.accent : Colors.transparent,
-                      borderRadius: BorderRadius.circular(26),
+                      borderRadius: BorderRadius.circular(16),
                     ),
                     child: Text(
                       labels[i],
@@ -311,7 +280,7 @@ class Stamp extends StatelessWidget {
         padding: EdgeInsets.symmetric(horizontal: size * 0.5, vertical: size * 0.2),
         decoration: BoxDecoration(
           border: Border.all(color: color, width: 2.5),
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(8),
         ),
         child: Text(text.toUpperCase(), style: displayStyle(size, color, spacing: 1)),
       ),
@@ -348,7 +317,7 @@ class Plate extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
         color: _plate,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(8),
         border: Border.all(color: _ink, width: 2),
         boxShadow: [BoxShadow(color: p.shadow, offset: const Offset(0, 6), blurRadius: 18)],
       ),
@@ -399,7 +368,7 @@ class BrandMark extends StatelessWidget {
           height: size * 1.7,
           decoration: BoxDecoration(
             color: p.accent,
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(8),
             border: Border.all(color: p.border, width: 1),
           ),
           child: Icon(Icons.directions_car_filled_rounded, size: size, color: p.onAccent),

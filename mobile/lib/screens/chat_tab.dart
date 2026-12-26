@@ -140,8 +140,8 @@ class _ChatTabState extends State<ChatTab> with AutomaticKeepAliveClientMixin {
           decoration: BoxDecoration(
             color: mine ? p.accent : p.surface,
             borderRadius: BorderRadius.only(
-              topLeft: const Radius.circular(18),
-              topRight: const Radius.circular(18),
+              topLeft: const Radius.circular(12),
+              topRight: const Radius.circular(12),
               bottomLeft: Radius.circular(mine ? 18 : 4),
               bottomRight: Radius.circular(mine ? 4 : 18),
             ),

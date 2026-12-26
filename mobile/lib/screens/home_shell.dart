@@ -12,8 +12,8 @@ import 'new_check_screen.dart';
 import 'report_screen.dart';
 import 'settings_tab.dart';
 
-void openNewCheck(BuildContext context) {
-  Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NewCheckScreen()));
+void openNewCheck(BuildContext context, {bool paste = false}) {
+  Navigator.of(context).push(MaterialPageRoute(builder: (_) => NewCheckScreen(openPaste: paste)));
 }
 
 void openReport(BuildContext context, String id) {
@@ -91,7 +91,7 @@ class _BottomBar extends StatelessWidget {
           padding: const EdgeInsets.all(8),
           decoration: BoxDecoration(
             color: p.surface,
-            borderRadius: BorderRadius.circular(40),
+            borderRadius: BorderRadius.circular(16),
             border: Border.all(color: p.border, width: 1),
             boxShadow: const [BoxShadow(color: Color(0x66000000), offset: Offset(0, 8), blurRadius: 24)],
           ),
@@ -194,7 +194,7 @@ class _Rail extends StatelessWidget {
                       padding: EdgeInsets.symmetric(vertical: extended ? 14 : 10, horizontal: extended ? 14 : 4),
                       decoration: BoxDecoration(
                         color: i == index ? p.accent : Colors.transparent,
-                        borderRadius: BorderRadius.circular(14),
+                        borderRadius: BorderRadius.circular(12),
                         border: Border.all(color: i == index ? p.border : Colors.transparent, width: 2),
                         boxShadow: i == index ? [BoxShadow(color: p.shadow, offset: const Offset(0, 6), blurRadius: 18)] : null,
                       ),
@@ -260,24 +260,32 @@ class HomeTab extends StatelessWidget {
         const SizedBox(height: 24),
         FadeSlide(
           delay: const Duration(milliseconds: 160),
-          child: ChunkyCard(
-          radius: 40,
-          padding: const EdgeInsets.fromLTRB(22, 6, 6, 6),
-          onTap: () => openNewCheck(context),
-          child: Row(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Icon(Icons.search_rounded, color: p.muted),
-              const SizedBox(width: 12),
-              Expanded(child: Text('Paste or type a listing', style: TextStyle(color: p.muted, fontWeight: FontWeight.w600))),
-              Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(shape: BoxShape.circle, color: p.accent),
-                child: Icon(Icons.arrow_forward_rounded, color: p.onAccent),
+              FilledButton.icon(
+                onPressed: () => openNewCheck(context),
+                icon: const Icon(Icons.add_rounded),
+                label: const Text('Check a car'),
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(52),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+              ),
+              const SizedBox(height: 10),
+              OutlinedButton.icon(
+                onPressed: () => openNewCheck(context, paste: true),
+                icon: const Icon(Icons.content_paste_rounded),
+                label: const Text('Paste an ad'),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(52),
+                  foregroundColor: p.text,
+                  side: BorderSide(color: p.border),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                ),
               ),
             ],
           ),
-        ),
         ),
         const SizedBox(height: 18),
         FadeSlide(
@@ -292,7 +300,7 @@ class HomeTab extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(22, 22, 22, 0),
                 child: Text('Fair price, red flags\nand what to ask the seller.', style: displayStyle(20, p.text, spacing: -0.4, height: 1.22)),
               ),
-              const CarPhoto(height: 200, borderRadius: BorderRadius.vertical(bottom: Radius.circular(28))),
+              const CarPhoto(height: 200, borderRadius: BorderRadius.vertical(bottom: Radius.circular(16))),
             ],
           ),
         ),

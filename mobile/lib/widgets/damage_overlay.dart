@@ -58,7 +58,7 @@ class DamageOverlay extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ClipRRect(
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: BorderRadius.circular(12),
       child: AspectRatio(
         aspectRatio: aspect,
         child: Stack(
@@ -98,7 +98,7 @@ class _BoxPainter extends CustomPainter {
       )..layout();
       final top = rect.top >= 20 ? rect.top - 20 : rect.top;
       final badge = Rect.fromLTWH(rect.left, top, number.width + 12, 20);
-      canvas.drawRRect(RRect.fromRectAndRadius(badge, const Radius.circular(10)), Paint()..color = c);
+      canvas.drawRRect(RRect.fromRectAndRadius(badge, const Radius.circular(8)), Paint()..color = c);
       number.paint(canvas, Offset(badge.left + 6, badge.top + math.max(0, (20 - number.height) / 2)));
     }
   }

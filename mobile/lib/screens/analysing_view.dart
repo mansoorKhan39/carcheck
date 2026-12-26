@@ -72,7 +72,7 @@ class _AnalysingViewState extends State<AnalysingView> with SingleTickerProvider
                               height: 56,
                               decoration: BoxDecoration(
                                 color: p.accent,
-                                borderRadius: BorderRadius.circular(14),
+                                borderRadius: BorderRadius.circular(12),
                                 border: Border.all(color: p.border, width: 1),
                                 boxShadow: [BoxShadow(color: p.shadow, offset: const Offset(0, 6), blurRadius: 18)],
                               ),

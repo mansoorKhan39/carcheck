@@ -122,7 +122,7 @@ class _NavRow extends StatelessWidget {
             height: 40,
             decoration: BoxDecoration(
               color: p.butter,
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(8),
               border: Border.all(color: p.border, width: 1),
             ),
             child: Icon(icon, color: p.text, size: 22),

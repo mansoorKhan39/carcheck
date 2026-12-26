@@ -77,7 +77,7 @@ class LabelChip extends StatelessWidget {
       decoration: BoxDecoration(
         color: tint(color ?? p.blue, p.surface, 70),
         border: Border.all(color: p.border, width: 1),
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(12),
       ),
       child: Text(text, style: TextStyle(fontSize: 12, color: p.text, fontWeight: FontWeight.w700)),
     );
@@ -140,7 +140,7 @@ class VerdictBadge extends StatelessWidget {
       decoration: BoxDecoration(
         color: s.color,
         border: Border.all(color: p.border, width: 1),
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(12),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,

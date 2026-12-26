@@ -63,7 +63,7 @@ class _LoginScreenState extends State<LoginScreen> {
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         decoration: BoxDecoration(
           color: p.surface,
-          borderRadius: BorderRadius.circular(30),
+          borderRadius: BorderRadius.circular(16),
           border: Border.all(color: p.border, width: 1),
         ),
         child: Row(
@@ -81,16 +81,16 @@ class _LoginScreenState extends State<LoginScreen> {
   Widget _hero(BuildContext context, {required bool wide}) {
     final p = Pal.of(context);
     final pad = wide ? 56.0 : 24.0;
-    return Container(
+    final panel = Container(
       width: double.infinity,
       padding: EdgeInsets.fromLTRB(pad, wide ? 56 : 24, pad, wide ? 56 : 28),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.center,
+        mainAxisSize: MainAxisSize.min,
         children: [
           BrandMark(color: p.text, size: wide ? 26 : 22),
           SizedBox(height: wide ? 28 : 6),
-          Floaty(amplitude: 5, child: CarPhoto(height: wide ? 240 : 150, borderRadius: BorderRadius.circular(24))),
+          CarPhoto(height: wide ? 240 : 150, borderRadius: BorderRadius.circular(16)),
           SizedBox(height: wide ? 28 : 10),
           Text('Check the car.\nThen pay.', style: displayStyle(wide ? 60 : 40, p.text, spacing: -1.4, height: 1.05)),
           const SizedBox(height: 12),
@@ -111,6 +111,8 @@ class _LoginScreenState extends State<LoginScreen> {
         ],
       ),
     );
+    // Scroll instead of overflowing (the yellow and black stripes) on short screens.
+    return wide ? Center(child: SingleChildScrollView(child: panel)) : panel;
   }
 
   Widget _formCard(BuildContext context) {

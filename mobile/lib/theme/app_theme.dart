@@ -99,9 +99,8 @@ class Breakpoints {
 /// Side padding that grows with the screen.
 double hPad(BuildContext context) => MediaQuery.sizeOf(context).width < 600 ? 16 : 28;
 
-/// Montserrat bold for headings and numbers. The font files are inside the app (assets/fonts), so no internet is needed.
+/// Headings and numbers. Uses the phone's own font, like other apps on the device.
 TextStyle displayStyle(double size, Color color, {double spacing = -0.3, double? height}) => TextStyle(
-      fontFamily: 'Montserrat',
       fontSize: size,
       color: color,
       fontWeight: FontWeight.w600,
@@ -118,7 +117,7 @@ InputDecoration fieldDecoration(
 }) {
   final p = Pal.of(context);
   OutlineInputBorder line(Color c, double w) => OutlineInputBorder(
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(12),
         borderSide: BorderSide(color: c, width: w),
       );
   return InputDecoration(
@@ -183,7 +182,7 @@ class AppTheme {
       colorScheme: scheme,
       scaffoldBackgroundColor: p.paper,
     );
-    final plain = base.textTheme.apply(fontFamily: 'Montserrat', bodyColor: p.text, displayColor: p.text);
+    final plain = base.textTheme.apply(bodyColor: p.text, displayColor: p.text);
     // text typed into fields: bigger, bolder, full white
     final text = plain.copyWith(
       bodyLarge: plain.bodyLarge?.copyWith(fontSize: 16, fontWeight: FontWeight.w600, color: p.text),
@@ -203,7 +202,7 @@ class AppTheme {
         behavior: SnackBarBehavior.floating,
         backgroundColor: p.text,
         contentTextStyle: TextStyle(color: p.paper, fontWeight: FontWeight.w600),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
     );
   }

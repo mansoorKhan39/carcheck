@@ -32,7 +32,9 @@ int _toInt(String s) => int.tryParse(s.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
 String _chipLabel(String o) => o.length <= 3 ? o.toUpperCase() : o[0].toUpperCase() + o.substring(1);
 
 class NewCheckScreen extends StatefulWidget {
-  const NewCheckScreen({super.key});
+  const NewCheckScreen({super.key, this.openPaste = false});
+
+  final bool openPaste; // start with the "paste the ad" box open
 
   @override
   State<NewCheckScreen> createState() => _NewCheckScreenState();
@@ -53,7 +55,7 @@ class _NewCheckScreenState extends State<NewCheckScreen> {
   String? _transmission;
   bool _busy = false;
   bool _parsing = false;
-  bool _pasteOpen = false;
+  late bool _pasteOpen = widget.openPaste;
   String? _parseNote;
 
   @override
