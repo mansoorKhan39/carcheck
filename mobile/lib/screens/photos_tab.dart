@@ -487,7 +487,7 @@ class _PhotosTabState extends State<PhotosTab> with AutomaticKeepAliveClientMixi
     if (f == null) return LabelChip('Not taken', color: p.muted);
     if (f.needsRetake) return LabelChip('Retake', color: p.orange);
     if (f.issues.isNotEmpty) return LabelChip('${f.issues.length} problem${f.issues.length > 1 ? 's' : ''}', color: p.chili);
-    return LabelChip('Looks clear', color: p.green);
+    return LabelChip('No problem found', color: p.green);
   }
 
   Widget _shotCard(String id, String title, String guide, Pal p, {bool tappable = true}) {
@@ -514,6 +514,10 @@ class _PhotosTabState extends State<PhotosTab> with AutomaticKeepAliveClientMixi
             Text(guide, style: TextStyle(color: p.muted, fontWeight: FontWeight.w600, fontSize: 13, height: 1.35))
           else
             Text(f.text, style: TextStyle(color: retake ? p.orange : p.text, fontWeight: FontWeight.w600, fontSize: 13, height: 1.35)),
+          if (f != null && !retake && f.issues.isEmpty) ...[
+            const SizedBox(height: 8),
+            Text('No problem found in this photo of the ${title.toLowerCase()}.', style: TextStyle(color: p.green, fontWeight: FontWeight.w800, fontSize: 13)),
+          ],
           if (busy) ...[
             const SizedBox(height: 8),
             Text('Checking your photo...', style: TextStyle(color: p.muted, fontWeight: FontWeight.w600)),

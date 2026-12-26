@@ -284,6 +284,8 @@ class _SummaryTabState extends State<SummaryTab> {
       final String note;
       if (after == null) {
         note = 'Condition saved. No price is available for this car.';
+      } else if (after == before && RegExp(r'\bdents?\b', caseSensitive: false).hasMatch(text)) {
+        note = 'Saved. Price stays ${lakh(after)}: dents are not deducted, they appear as repair costs.';
       } else if (after == before) {
         note = 'Condition saved. The estimate is still ${lakh(after)}.';
       } else {
@@ -332,7 +334,7 @@ class _SummaryTabState extends State<SummaryTab> {
             Text(
               told.last.issues.isEmpty
                   ? 'No problems found in this text.'
-                  : 'Problems found: ${told.last.issues.map((i) => i.label).join(', ')}',
+                  : 'Problems found: ${told.last.issues.map((i) => i.label).toSet().join(', ')}',
               style: TextStyle(color: p.muted, height: 1.4),
             ),
             TextButton(onPressed: _clearDescription, child: const Text('Clear all updates')),
@@ -526,7 +528,7 @@ class _SummaryTabState extends State<SummaryTab> {
         case 'RETAKE':
           return 'Retake photo';
         case 'OK':
-          return 'Nothing visible';
+          return 'No problem found';
         default:
           return 'Not checked';
       }
@@ -561,7 +563,7 @@ class _SummaryTabState extends State<SummaryTab> {
             ),
           const SizedBox(height: 8),
           Text(
-            'Based on your photos. "Nothing visible" never means the part is good: a mechanic must check it.',
+            'Based on your photos. "No problem found" means none is visible in the photo. A mechanic must still check the part.',
             style: TextStyle(color: p.muted, fontSize: 12, height: 1.35),
           ),
         ],

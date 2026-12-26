@@ -3,6 +3,7 @@ const { getLLM } = require('../llm');
 const { llmError } = require('../llm/errors');
 const { registry } = require('../agent');
 const { isOnlyUrl } = require('../utils/url');
+const { conditionLines } = require('../utils/conditionLines');
 
 // POST /listings/parse: text -> extracted fields. Does NOT use a quota check: the user reviews and
 // corrects the fields (FR-14) before the real analysis starts.
@@ -17,5 +18,5 @@ exports.parse = async (req, res) => {
   const llm = getLLM();
   if (!llm) throw llmError('AI_NOT_CONFIGURED');
   const result = await registry.get('parse_listing').run({ llm }, { text });
-  res.json(result);
+  res.json({ ...result, condition: conditionLines(text) });
 };

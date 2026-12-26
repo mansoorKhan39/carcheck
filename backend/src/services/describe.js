@@ -14,7 +14,7 @@ const RULES = [
   [/rust|zang|repaint|shower|paint|ac\b|suspension|brake/i, 'paint, rust or mechanical wear', 'MEDIUM'],
   [/scratch|crack|broken|not working|tyre|tire|seat|kharab|toot/i, 'body, tyre or interior wear', 'LOW'],
 ];
-const NEGATED = /\b(no|not|without|koi nahi|koi nahin|nahi|nahin)\b|theek|ok\b|fine|good|perfect|saaf/i;
+const NEGATED = /\b(no|not|without|koi nahi|koi nahin|nahi|nahin)\b|theek|ok\b|fine|genuine|original|perfect|excellent|smooth|good|perfect|saaf/i;
 
 function keywordIssues(text) {
   const clauses = text.replace(/\b(not working|nahi chal\w*|nahin chal\w*)/gi, 'kharab').split(/[,.;\n]|\bbut\b|\blekin\b|\bmagar\b|\baur\b|\band\b/i);
@@ -36,7 +36,9 @@ async function describeIssues({ llm, text }) {
       if (Array.isArray(out.issues)) {
         return out.issues.slice(0, 8).filter((i) => i && i.label).map((i) => ({
           label: String(i.label).slice(0, 60),
-          severity: ['LOW', 'MEDIUM', 'HIGH'].includes(i.severity) ? i.severity : 'LOW',
+          // engine, gearbox, chassis, accident and flood problems are always serious, whatever the AI says
+          severity: /engine|gear|chassis|accident|flood/i.test(i.label) && !/dent|scratch|cover|paint/i.test(i.label) ? 'HIGH'
+            : ['LOW', 'MEDIUM', 'HIGH'].includes(i.severity) ? i.severity : 'LOW',
           component: String(i.component || '').slice(0, 60),
         }));
       }

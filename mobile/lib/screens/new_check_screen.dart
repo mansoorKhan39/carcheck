@@ -48,6 +48,7 @@ class _NewCheckScreenState extends State<NewCheckScreen> {
   final _price = TextEditingController();
   final _city = TextEditingController();
   final _cc = TextEditingController();
+  final _condition = TextEditingController(); // what the ad says about the car's condition
   String? _fuel;
   String? _transmission;
   bool _busy = false;
@@ -63,7 +64,7 @@ class _NewCheckScreenState extends State<NewCheckScreen> {
 
   @override
   void dispose() {
-    for (final c in [_listing, _make, _model, _year, _mileage, _price, _city, _cc]) {
+    for (final c in [_listing, _make, _model, _year, _mileage, _price, _city, _cc, _condition]) {
       c.dispose();
     }
     super.dispose();
@@ -101,6 +102,7 @@ class _NewCheckScreenState extends State<NewCheckScreen> {
       _setText(_price, f['price']);
       _setText(_city, f['city']);
       _setText(_cc, f['engineCc']);
+      _condition.text = (r['condition'] ?? '').toString();
       final fuel = (f['fuel'] ?? '').toString().toLowerCase();
       final trans = (f['transmission'] ?? '').toString().toLowerCase();
       setState(() {
@@ -144,7 +146,18 @@ class _NewCheckScreenState extends State<NewCheckScreen> {
     final nav = Navigator.of(context);
     setState(() => _busy = true);
     try {
-      final report = await reports.create(body);
+      var report = await reports.create(body);
+      final condition = _condition.text.trim();
+      if (condition.length >= 3 && mounted) {
+        // the report is already saved, so a failure here must not lose it
+        try {
+          await context.read<ApiClient>().post('/reports/${report.id}/describe',
+              body: {'text': condition}, timeout: const Duration(seconds: 60));
+          report = await reports.fetch(report.id);
+        } catch (e) {
+          if (mounted) _toast('Report saved, but the condition was not added. Add it from the report.');
+        }
+      }
       await auth.refreshUser();
       if (!mounted) return;
       nav.pushReplacement(MaterialPageRoute(builder: (_) => ReportScreen(report: report)));
@@ -352,6 +365,14 @@ class _NewCheckScreenState extends State<NewCheckScreen> {
                           _chips('Fuel', _fuels, _fuel, (v) => _fuel = v),
                           const SizedBox(height: 18),
                           _chips('Transmission', _transmissions, _transmission, (v) => _transmission = v),
+                          const SizedBox(height: 18),
+                          TextFormField(
+                            controller: _condition,
+                            minLines: 2,
+                            maxLines: 6,
+                            maxLength: 1000,
+                            decoration: fieldDecoration(context, label: 'Condition of the car', hint: 'e.g. front door dent, engine original'),
+                          ),
                           const SizedBox(height: 18),
                           FieldGrid(
                             minItemWidth: 230,
